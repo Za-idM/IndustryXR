@@ -1,99 +1,106 @@
-# IndustryXR — TwinSight Bulankotron VR Sheet-Straightener Simulation
+# IndustryXR — TwinSight Bulankotron Sheet-Straightener Simulation
 
 **Repository:** <https://github.com/Sam008055/IndustryXR.git>
 
-An interactive **Unity XR (Meta Quest / OpenXR + Desktop)** industrial digital-twin training simulation for the **Bulankotron sheet-straightener** machine. Operators and trainees can inspect 360+ machine components, operate physical interlocks and controls, diagnose and repair fault scenarios under safety lockouts, and query an AI voice/text assistant grounded in live machine telemetry.
+An interactive **Unity XR (Meta Quest / OpenXR + Desktop)** industrial digital-twin training simulation for the **Bulankotron sheet-straightener** machine. Trainees operate physical virtual interlocks and controls, diagnose and recover three simulated fault scenarios, ask a checked coaching assistant (`agnes-3.0-flash` via the local Node.js gateway, or the offline static guide), and review replayable session assessment reports.
+
+> **Scope disclaimer:** Simulation assessment prototype only. A `PASS` verdict refers solely to this software exercise and does not certify real equipment, workplace safety, a hazardous-energy / LOTO procedure, or an operator.
 
 ---
 
-## Key Features
+## Measured Scene Inventory (Last Unity BuildReport: 13 Dec 2026)
 
-- **Physical Operating Interlocks & State Machine (`MachineSimulation`)**
-  - Deterministic states: `POWER ISOLATED`, `POWER OFF · COASTING`, `READY`, `DRIVE STARTING`, `STRAIGHTENING`, `STOPPING`, `MATERIAL FEED STOPPED`, and `DRIVE SPEED ABNORMAL`.
-  - Power isolation lever and sheet-loading grip handwheel interlocks are enforced before starting the drive.
-  - Synchronized motion across motor shaft, fan, small/large pulleys (derived pulley ratio), coil, 3 straightening rollers, 6 roller gears, cycling finishing heads, advancing sheet stock, and stacked output sheets.
-  - Procedural 3D motor audio scaled to simulated RPM.
-  - Material profiles (`MildSteel`, `Aluminium`, `StainlessSteel`) defining recommended grip and RPM ranges.
+From `Assets/TwinSight/BuildReport.txt`:
+- **364 selectable components**
+- **360 colliders**
+- **11 physical interactions**
+- **Existing APK:** `Build/TwinSightQuest.apk` (118,939,374 bytes, built 13 Dec 2026 — predates Round 3 changes; rebuild required before headset testing of Round 3 features)
 
-- **Safety-Gated Fault Injection & Physical Repair (`MachineFaultController`)**
-  - **Fault 1 — Control Cable Disconnection:** Start command produces no drive response; reconnect the replacement control cable into the cabinet socket.
-  - **Fault 2 — Sheet Jam:** Delayed material feed jam with a skewed sheet at the roller guide; drag the jammed sheet into the green alignment guide to clear.
-  - **Fault 3 — Belt Slip:** Drive belt wobbles off its seated pose and Disc 2 tilts; reseat the drive belt over the motor and driven pulley grooves.
-  - **Safety Lockout Enforcement:** Repairs require stopping the drive, waiting for `0 RPM`, and isolating main cabinet power (`SafeForHands`) before manipulating repair parts. Guided translucent snap zones transition from amber to green when aligned.
+---
 
-- **Meta Quest Hand Tracking, Controllers & Desktop Mode**
-  - Built on **Unity `6000.6.8f1`**, **OpenXR (`1.18.0`)**, **XR Interaction Toolkit (`3.6.1`)**, **XR Hands (`1.9.0`)**, and **Meta XR SDK Core (`205.0.0`)**.
-  - Headset-independent hand-input bridges (`HandInteractionBridge`, `QuestHandInteractionDriver`) supporting thumb+index pinch interactions, controller thumbsticks, and desktop mouse/keyboard inspection.
+## Architecture & What Changed in Round 3
 
-- **Live Telemetry AI Voice & Text Assistant (Agnes AI · `agnes-3.0-flash`)**
-  - Powered by **Agnes AI (`agnes-3.0-flash`)** through a Cloudflare Worker proxy so API keys are never stored in Unity or the APK.
-  - Captures voice via microphone (`16 kHz` WAV) on Quest or desktop (`QuestVoiceInput`), injects a structured live machine-state snapshot (`MachineStateRegistry`), and delivers answers through a world-space / desktop assistant UI with text input (`ASK`) and text-to-speech (`QuestTextToSpeech`).
+| Layer | File(s) | Responsibility |
+|---|---|---|
+| Unity simulator | `MachineSimulation.cs`, `MachineFaultController.cs`, `MachineStateRegistry.cs` | Deterministic physics/interlocks, authoritative zero-speed predicate (`CurrentRpm < 1f`), discrete `StateRevision`, pre-mutation `REPAIR_ATTEMPT` logging |
+| Unity telemetry | `SessionTelemetry.cs` | Fault-scoped sequenced JSON events (`v: 1`), monotonic `elapsedMs`, bounded retry queue, power-restore readiness invalidation, practice retry with new `sessionId` + `parentSessionId` |
+| Unity review UI | `GroqAssistantController.cs`*, `SafetyGateUi.cs`, `QuestAssistantPopup.cs`, `Resources/cards.json` | Single configured `gatewayBaseUrl`, `schemaVersion: 2` coaching cards (source label, evidence, Accept / Revise / Reject, Why? rule lookup, stale-reply expiry), separate one-shot scripted challenge modal, VR-accessible preset bar, offline static guide, Whisper STT routed via gateway `/transcribe` |
+| Node gateway | `gateway/server.js`, `gateway/coach.mjs`, `gateway/status.mjs` | Zero-dep server: `/api/health`, `/api/log-event` (validate, dedup, JSONL persist, ack), `/api/sessions`, `/api/sessions/:id`, `/api/latest-session`, `/assistant` (v2 checked Agnes adapter + legacy v1 for Faults 1/2/3), `/transcribe` (binary multipart proxy to Cloudflare Worker Groq Whisper; 501 only when disabled) |
+| Offline report | `gateway/report.html`, `gateway/report.css` | Local stylesheet (no CDN), pinned read-only session replay, blocked-event inspector, `PASS` / `FAIL` / `INCOMPLETE` / `IN PROGRESS` precedence, safe `textContent` rendering |
+| Eval & tests | `gateway/eval/*`, `gateway/test/*.test.mjs`, `Assets/TwinSight/Editor/SimulationInterlockTests.cs` | Shared policy/prompt/validation between benchmark and gateway; offline `node --test` suites; EditMode C# tests (run inside Unity Test Runner) |
+
+*\* Legacy class/file name `GroqAssistantController` is intentionally retained to preserve Unity scene and prefab `.meta` GUID references.*
+
+### Models & External Services
+
+| Feature | Backing | Notes |
+|---|---|---|
+| Text coaching (`POST /assistant`) | `agnes-3.0-flash` via `AGNES_BASE_URL` (server-side `AGNES_API_KEY`) | Optional; without a key, gateway returns `HOLD (not_configured)` and Unity falls back to the bundled static guide |
+| Scripted unsafe challenge | Deterministic local payload (`scriptedChallengePayload`) | Strictly labeled `origin: "scripted_challenge"` — never counted as live Agnes output |
+| Static guide | `gateway/eval/cards.json` / `Assets/TwinSight/Resources/cards.json` | Offline rule & card catalogue (`guideVersion: "v1"`) |
+| Voice STT (`POST /transcribe`) | **Cloudflare Worker (Groq Whisper)** via `TRANSCRIBE_UPSTREAM_URL` (proxied behind gateway) | Default: `https://twinsight-groq-proxy.vrsimsheet.workers.dev/transcribe` (Groq key stays in the Worker, never in Unity). Live reachability is **unverified** in this offline environment (`transcribeVerified: false`). Set `TRANSCRIBE_ENABLED=0` to return `501` |
+
+---
+
+## Quick Start (Gateway & Tests)
+
+Requires **Node.js 22 or 24** (verified locally on `v24.13.0`). No `npm install` is needed.
+
+```powershell
+# Run all offline gateway, reducer, coach, and benchmark tests
+cd gateway
+npm test
+
+# Run the frozen rules baseline on the starter evaluation set
+node eval/bench.mjs baseline dev    # expected: 6/6
+node eval/bench.mjs baseline test   # expected: 21/24
+
+# Start the gateway (optional: copy .env.example to local env vars)
+node server.js
+```
+
+Open **http://localhost:8787/report** for the offline-capable simulation assessment report, and **http://localhost:8787/api/health** for configuration status (keys are never exposed).
 
 ---
 
 ## Controls
 
-### Meta Quest (VR / OpenXR)
-- **Left Thumbstick:** Move
-- **Right Thumbstick:** Turn
-- **Thumb + Index Pinch (beside a part):** Grab / operate control or repair object; separate fingers to release
-- **Hold Left Thumb + Middle Fingertip (`0.6s`):** Toggle voice recording to transcribe and ask the AI assistant
-- **Left Controller `X` Button:** Alternate voice recording toggle
-
 ### Desktop / Unity Editor
 - **Click cabinet door:** Open / close electrical cabinet
-- **Click yellow cabinet lever:** Switch main power ON / OFF
+- **Click yellow cabinet lever:** Switch virtual main power ON / OFF
 - **Drag yellow handwheel (while stopped):** Tighten sheet-loading coil grip
-- **Press red `START / STOP` button:** Start or stop the machine
-- **Drag `LINE SPEED / RPM` knob:** Adjust requested motor RPM (`20–90 RPM`)
-- **Instructor panel (`FAULT 1`, `FAULT 2`, `FAULT 3`):** Trigger fault scenarios
-- **Click any machine component:** Highlight and inspect component status
-- **Right-click + drag / Mouse wheel / `F`:** Orbit camera / Zoom / Reset camera
-- **`V` key or Desktop Assistant Input:** Test microphone voice input or submit a text question
+- **Press red `START / STOP` button:** Start or stop the drive
+- **Drag `LINE SPEED / RPM` knob:** Adjust requested RPM (`10–90 RPM`)
+- **Instructor panel (`FAULT 1`, `FAULT 2`, `FAULT 3`):** Trigger fault scenarios (Sheet Jam / Fault 2 is the primary Round 3 demo path)
+- **AI Assistant text box + presets (`Stop?`, `Power?`, `Part?`, `Guide`, `Retry`):** Query gateway, open offline static guide, or launch a practice retry with a new session ID
+- **`F9`:** Toggle scripted challenge mode on the gateway (protected by `IXR_ADMIN_TOKEN` if set)
+- **Right-drag / Mouse wheel / `F`:** Orbit / zoom / reset camera
+
+### Meta Quest (VR / OpenXR)
+- **Left / Right thumbstick:** Move / turn
+- **Thumb + index pinch:** Grab / operate control or repair object
+- **Controller `X` / `Y`:** Open/toggle assistant or hide popup (uses gateway `/transcribe` Whisper proxy when available; VR preset bar `Stop?` / `Power?` / `Part?` / `Guide` / `Retry` stays visible in the popup so headset users can ask, revise, and retry without voice or a keyboard)
 
 ---
 
-## Project Setup & Building for Meta Quest
+## Building & Setup Guides
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Sam008055/IndustryXR.git
-   ```
-2. Open the project in **Unity `6000.6.8f1`** (or compatible Unity 6 release) and allow packages to resolve and scripts to compile.
-3. Switch the Build Profile / Platform to **Android**.
-4. In the Unity menu, run **`TwinSight > Configure Quest OpenXR`**.
-5. Open **`Project Settings > XR Plug-in Management > Project Validation`**, select the **Android** tab, and apply **Fix All** where applicable.
-6. Under **Android OpenXR Features**, verify **Hand Tracking**, **Meta Hand Tracking Aim**, **Oculus Touch Controller Profile**, and **Meta Quest Support** are enabled.
-7. Open **`Assets/TwinSight/Scenes/BulankotronLab.unity`** (or regenerate via **`TwinSight > Build Sheet Straightener Lab`**) and build the **ARM64 APK**.
-
-> See [QUEST_SETUP.md](QUEST_SETUP.md) and [Assets/TwinSight/README.md](Assets/TwinSight/README.md) for additional setup and engineering notes.
+- [gateway/README.md](gateway/README.md) — gateway endpoints, env vars, v2 contract, verdict precedence
+- [gateway/QUEST_APK_TUNNEL.md](gateway/QUEST_APK_TUNNEL.md) — HTTPS tunnel + single `IXR_GATEWAY_URL` APK build workflow
+- [BUILD_QUEST_APK.md](BUILD_QUEST_APK.md) — Unity `6000.6.8f1` batchmode Android APK notes
+- [QUEST_SETUP.md](QUEST_SETUP.md) — OpenXR setup and current gateway contract
+- [Assets/TwinSight/README.md](Assets/TwinSight/README.md) — runtime simulation overview
+- [docs/EVALUATION.md](docs/EVALUATION.md) — benchmark baseline, methodology, and pending live/pilot runs
+- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) — 3-minute live demo flow and failure fallbacks
+- [docs/PROVENANCE.md](docs/PROVENANCE.md) — asset/code provenance and known limitations
 
 ---
 
-## Repository Structure
+## Known Limitations
 
-```text
-Assets/
-├── TwinSight/
-│   ├── Editor/           # Scene builder, OpenXR configurator, Android CLI & control installers
-│   ├── MaterialProfiles/ # MildSteel, Aluminium, StainlessSteel SheetMaterialProfile assets
-│   ├── Materials/        # Machine, snap-zone, and environment materials
-│   ├── Models/           # Bulankotron FBX model
-│   ├── Prefabs/          # BulankotronInteractive prefab
-│   ├── Runtime/          # Simulation, fault controller, XR/hand bridges, voice & Agnes AI assistant
-│   └── Scenes/           # BulankotronLab.unity
-├── XR/                   # OpenXR & XR General Settings
-├── XRI/                  # XR Interaction Toolkit settings
-├── Oculus/ & Plugins/    # Meta Quest Android manifest & configuration
-Packages/                 # Unity package manifest & lockfile
-ProjectSettings/          # Unity project, input, graphics, and build settings
-QUEST_SETUP.md            # Quick Quest OpenXR build & runtime checklist
-```
-
----
-
-## Notes & Disclaimer
-
-- This simulation is an engineering prototype for industrial XR training and AI-assisted maintenance workflows, not a manufacturer-certified operating manual.
-- Keep API keys inside your Cloudflare Worker proxy; never embed secrets into Unity scenes, scripts, or APK builds.
-
+- Unity compilation, Play Mode checks, `SimulationInterlockTests.cs`, and a fresh Quest APK build have **not** been executed for the Round 3 C# edits in this headless/sandboxed environment.
+- Live Agnes API benchmarks and volunteer trainee pilot rows are **pending** (no live key or participants in this run).
+- `POST /transcribe` proxies binary multipart audio to the configured Cloudflare Worker (Groq Whisper); live reachability against the deployed Worker is **unverified** here (`transcribeVerified: false` on `/api/health`).
+- `MachineSimulation.State` now matches `IsZeroSpeed` / `SafeForHands` (`< 1f` RPM) and `SafeForHands` also requires `HasValidRpmReading`.
+- Reachable Unity state `isolated = true` with `rpm > 0` (flipping the power lever OFF while still coasting) intentionally maps to `HOLD / SIM0` until speed reaches zero.
+- Never commit `.env` files, `AGNES_API_KEY`, private `gateway/sessions/*.jsonl`, or APK binaries.

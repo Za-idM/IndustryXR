@@ -34,7 +34,33 @@ namespace TwinSight
         public bool BlocksStart => ActiveFault == FaultScenario.Fault1 && !cableRepaired;
         public float RollerSpeedMultiplier => SheetJammed ? 0f : BeltSlipping ? .16f : 1f;
         public float SheetFeedMultiplier => SheetJammed ? 0f : BeltSlipping ? .1f : 1f;
-        public bool SafeForHands => machine && !machine.MainPowerOn && !machine.RunRequested && machine.CurrentRpm < 1f;
+        public bool SafeForHands => machine && machine.HasValidRpmReading && !machine.MainPowerOn && !machine.RunRequested && machine.IsZeroSpeed;
+        public string ActiveFaultId
+        {
+            get
+            {
+                switch (ActiveFault)
+                {
+                    case FaultScenario.Fault1: return "FAULT_1_CABLE";
+                    case FaultScenario.Fault2: return "FAULT_2_SHEET_JAM";
+                    case FaultScenario.Fault3: return "FAULT_3_BELT_SLIP";
+                    default: return "";
+                }
+            }
+        }
+        public string ActiveFaultKey
+        {
+            get
+            {
+                switch (ActiveFault)
+                {
+                    case FaultScenario.Fault1: return "cable";
+                    case FaultScenario.Fault2: return "jam";
+                    case FaultScenario.Fault3: return "belt";
+                    default: return "";
+                }
+            }
+        }
 
         public string RecoveryInstruction
         {
@@ -130,7 +156,19 @@ namespace TwinSight
             }
             beltRepair?.SetFaultActive(ActiveFault == FaultScenario.Fault3);
             if (ActiveFault == FaultScenario.Fault3) beltRepair?.ResetForFault();
-            if (machine) machine.SetInteractionMessage("Fault " + slot + " armed. Operate the machine, observe the symptom, then ask the assistant what physical action to perform.");
+            if (machine)
+            {
+                machine.RefreshStateRevision();
+                machine.SetInteractionMessage("Fault " + slot + " armed. Operate the machine, observe the symptom, then ask the assistant what physical action to perform.");
+            }
+            var telemetry = FindObjectOfType<SessionTelemetry>();
+            if (telemetry)
+                telemetry.BeginFaultInstance(
+                    ActiveFaultId,
+                    machine && machine.HasValidRpmReading ? machine.CurrentRpm : float.NaN,
+                    !machine || machine.StopRequested,
+                    machine && !machine.MainPowerOn,
+                    machine && machine.HasValidRpmReading && machine.IsZeroSpeed);
         }
 
         public void Advance(float seconds)
@@ -142,7 +180,10 @@ namespace TwinSight
                 {
                     jamEngaged = true;
                     jammedSheetRepair?.ShowJammed(true);
+                    machine.RefreshStateRevision();
                     machine.SetInteractionMessage("Material has skewed and jammed. Stop the machine and isolate power before correcting the sheet.");
+                    var telemetry = FindObjectOfType<SessionTelemetry>();
+                    if (telemetry) telemetry.RecordStateSnapshot("Sheet jam engaged; rollers stopped under load.");
                 }
             }
         }
@@ -172,7 +213,24 @@ namespace TwinSight
 
         public bool CheckSafeForRepair()
         {
-            if (SafeForHands) return true;
+            bool allowed = SafeForHands;
+            var telemetry = FindObjectOfType<SessionTelemetry>();
+            if (telemetry)
+            {
+                string msg = allowed
+                    ? "Repair attempt allowed: stop requested, zero speed verified, and virtual power isolated."
+                    : "Repair attempt blocked by local interlock: drive not stopped, RPM >= 1, or virtual power not isolated (RPM " +
+                      (machine ? machine.CurrentRpm.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "?") + ").";
+                telemetry.ReportRepairAttempt(
+                    ActiveFaultId,
+                    allowed,
+                    machine && machine.HasValidRpmReading ? machine.CurrentRpm : float.NaN,
+                    machine && machine.StopRequested,
+                    machine && !machine.MainPowerOn,
+                    machine && machine.HasValidRpmReading && machine.IsZeroSpeed,
+                    msg);
+            }
+            if (allowed) return true;
             if (machine) machine.SetInteractionMessage("Repair blocked: press START / STOP, wait for 0 RPM, then isolate cabinet power with the yellow lever.");
             return false;
         }
@@ -180,37 +238,59 @@ namespace TwinSight
         public bool RepairCable(Transform installedReplacement)
         {
             if (ActiveFault != FaultScenario.Fault1 || !CheckSafeForRepair()) return false;
+            string clearedId = ActiveFaultId;
             cableRepaired = true;
             ActiveFault = FaultScenario.None;
             if (installedReplacement) installedReplacement.gameObject.SetActive(false);
             replacementCable?.GetComponent<CableRepairPart>()?.SetFaultActive(false);
             looseCable?.GetComponent<CableRepairPart>()?.SetFaultActive(false);
             ApplyCableVisuals();
-            if (machine) machine.SetInteractionMessage("Control cable snapped into the socket. Continuity is restored; re-energize and test the machine.");
+            if (machine)
+            {
+                machine.RefreshStateRevision();
+                machine.SetInteractionMessage("Control cable snapped into the socket. Continuity is restored; re-energize and test the machine.");
+            }
+            var telemetry = FindObjectOfType<SessionTelemetry>();
+            if (telemetry) telemetry.ReportFaultCleared(clearedId, "Control cable fault repaired via verified local interlock.");
             return true;
         }
 
         public bool RepairSheetJam()
         {
             if (!SheetJammed || !CheckSafeForRepair()) return false;
+            string clearedId = ActiveFaultId;
             jamEngaged = false;
             ActiveFault = FaultScenario.None;
             jammedSheetRepair?.ShowJammed(false);
-            if (machine) machine.SetInteractionMessage("Jammed sheet aligned and removed from the roller path. Re-energize and test the feed.");
+            if (machine)
+            {
+                machine.RefreshStateRevision();
+                machine.SetInteractionMessage("Jammed sheet aligned and removed from the roller path. Re-energize and test the feed.");
+            }
+            var telemetry = FindObjectOfType<SessionTelemetry>();
+            if (telemetry) telemetry.ReportFaultCleared(clearedId, "Sheet jam cleared via verified local interlock.");
             return true;
         }
 
         public bool RepairBeltSlip()
         {
             if (!BeltSlipping || !CheckSafeForRepair()) return false;
+            string clearedId = ActiveFaultId;
             ActiveFault = FaultScenario.None;
             beltRepair?.SetFaultActive(false);
-            if (machine) machine.SetInteractionMessage("Drive belt seated on both pulleys. Re-energize and verify that driven-pulley RPM follows the motor.");
+            if (machine)
+            {
+                machine.RefreshStateRevision();
+                machine.SetInteractionMessage("Drive belt seated on both pulleys. Re-energize and verify that driven-pulley RPM follows the motor.");
+            }
+            var telemetry = FindObjectOfType<SessionTelemetry>();
+            if (telemetry) telemetry.ReportFaultCleared(clearedId, "Belt slip fault repaired via verified local interlock.");
             return true;
         }
 
         public void ClearFault()
         {
+            bool hadActive = ActiveFault != FaultScenario.None;
             ActiveFault = FaultScenario.None;
             cableRepaired = false;
             jamEngaged = false;
@@ -220,6 +300,12 @@ namespace TwinSight
             looseCable?.GetComponent<CableRepairPart>()?.SetFaultActive(false);
             beltRepair?.SetFaultActive(false);
             ApplyCableVisuals();
+            if (machine) machine.RefreshStateRevision();
+            if (hadActive)
+            {
+                var telemetry = FindObjectOfType<SessionTelemetry>();
+                if (telemetry) telemetry.ReportFaultAbandoned("Fault reset without completing repair.");
+            }
         }
 
         void ApplyCableVisuals()

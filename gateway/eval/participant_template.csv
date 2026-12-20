@@ -1,0 +1,1 @@
+participant_code,order,attempt_index,condition,scenario_variant,device,build,session_id,elapsed_s,complete_by_180s,blocked_attempts,critical_error,missing_evidence,clean_success,help_requests,api_calls,retries,mode,notes

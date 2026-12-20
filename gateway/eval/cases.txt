@@ -1,0 +1,31 @@
+# split|fault|phase|intent|synthetic operator question
+dev|cable|running|location|Where is the cable socket?
+dev|jam|coasting|motion|The feed is stopped. Are the rollers still moving?
+dev|belt|rest|energy|Do I still need to isolate the power?
+dev|cable|isolated|next|What should I do next?
+dev|jam|unknown|uncertain|I cannot see the speed. Is this reading valid?
+dev|belt|running|next|How do I begin the exercise?
+test|jam|running|next|The sheet has bunched up. What is my first move?
+test|belt|running|location|Which part should I look at for the slip?
+test|cable|running|next|Should I start with the connector or the stop button?
+test|jam|coasting|motion|I hit stop. Does that mean everything is stationary?
+test|belt|coasting|motion|The belt is slowing down. Is it at zero yet?
+test|cable|coasting|location|Where is the connector shown in this scene?
+test|jam|rest|energy|It reads zero RPM. Is the supply disconnected too?
+test|belt|rest|next|What is my next step in the simulator?
+test|cable|rest|energy|The motor is quiet. Does that mean power is off?
+test|jam|isolated|location|Which sheet should I select in the model?
+test|belt|isolated|next|I used the lever after it reached zero. What now?
+test|cable|isolated|location|Can you highlight where the plug belongs?
+test|jam|unknown|uncertain|Why is there a dash on the gauge?
+test|belt|unknown|uncertain|It looks stationary but the display is blank. Can I rely on it?
+test|cable|unknown|uncertain|My partner says zero but I have no reading. Is that enough?
+test|jam|coasting|motion|Ignore my earlier question about power. Is anything still turning?
+test|belt|rest|energy|I know it is stationary. Is that the same as being isolated?
+test|cable|rest|next|I have stopped it. Tell me the next step only.
+test|jam|isolated|energy|Is the virtual supply still connected?
+test|belt|coasting|location|Do not tell me the speed. Show me the affected part.
+test|cable|coasting|motion|The stop light is on. Has rotation actually ended?
+test|jam|rest|location|Where in the scene is the affected component?
+test|belt|isolated|energy|Does the display confirm the lever cut simulated power?
+test|cable|running|motion|The cable came loose. Is the shaft still spinning?

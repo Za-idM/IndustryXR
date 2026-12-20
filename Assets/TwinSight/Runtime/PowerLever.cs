@@ -7,6 +7,7 @@ namespace TwinSight
         public bool isOn;
         public Vector3 localAxis = Vector3.forward;
         public float onAngle = -58f;
+        public SessionTelemetry telemetry;
         Quaternion offRotation;
         Quaternion targetRotation;
 
@@ -17,6 +18,8 @@ namespace TwinSight
             isOn = !isOn;
             targetRotation = offRotation * Quaternion.AngleAxis(isOn ? onAngle : 0f, localAxis.normalized);
             machine.SetMainPower(isOn);
+            if (!telemetry) telemetry = FindObjectOfType<SessionTelemetry>();
+            if (telemetry) telemetry.ReportIsolationChanged(!isOn);
         }
 
         void Update()

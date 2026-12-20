@@ -1,0 +1,40 @@
+// Android Gradle library template (Unity 6 / AGP 8.x).
+// Unity 6 generates the unityLibrary module from this template. AGP 8.x
+// requires an explicit `namespace` (the old AndroidManifest package attribute
+// is no longer supported), so we declare it here using Unity's package-name
+// placeholder token. Without this, Gradle fails with "Namespace not specified".
+apply plugin: 'com.android.library'
+
+dependencies {
+    implementation fileTree(dir: 'bin', include: ['*.jar'])
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+}
+
+android {
+    namespace 'com.DefaultCompany.vrsimV1'
+    compileSdk 34
+    buildToolsVersion "37.0.0"
+
+    defaultConfig {
+        minSdk 32
+        targetSdk 34
+    }
+
+    lint {
+        abortOnError false
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+            jniLibs.srcDirs = ['libs']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

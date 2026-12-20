@@ -21,5 +21,4 @@ MonoBehaviour:
   recommendedRpmMax: 55
   maximumRpm: 70
   feedScale: 1
-  notes: General simulation profile. Replace limits with the machine manufacturer's
-    verified process data.
+  notes: General simulation profile. Replace limits with the machine manufacturer's verified process data.

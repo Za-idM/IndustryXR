@@ -56,6 +56,14 @@ namespace TwinSight
                 engine.Call<int>("speak", text, 0, null, "twinsight-answer")));
         }
 
+        public void Stop()
+        {
+            queuedText = null;
+            if (activity == null || engine == null) return;
+            activity.Call("runOnUiThread", new AndroidJavaRunnable(() =>
+                engine.Call<int>("stop")));
+        }
+
         void OnDestroy()
         {
             if (activity == null || engine == null) return;
@@ -67,6 +75,7 @@ namespace TwinSight
         }
 #else
         public void Speak(string text) { Debug.Log("TwinSight TTS: " + text); }
+        public void Stop() { }
 #endif
     }
 }

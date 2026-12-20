@@ -14,22 +14,37 @@ namespace TwinSight
         AudioClip recording;
         bool recordingNow;
         bool waitingForPermission;
+        int recordingGeneration;
         public bool IsRecording => recordingNow;
+        public string DiagLastMicStatus { get; private set; } = "";
 
         void Update()
         {
-            if (Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame) ToggleRecording();
+            if (Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
+            {
+                Debug.Log("[IXR-DIAG][VOICE] V key detected (recordingNow=" + recordingNow + ", waitingForPermission=" + waitingForPermission + ", micCount=" + Microphone.devices.Length + ")");
+                ToggleRecording();
+            }
             if (recordingNow && recording && Microphone.GetPosition(null) >= recording.samples - 128) StopAndSubmit();
         }
 
         public void ToggleRecording()
         {
+            string[] devs = Microphone.devices;
+            Debug.Log("[IXR-DIAG][VOICE] ToggleRecording called. Available mics (" + devs.Length + "): " + (devs.Length == 0 ? "NONE" : string.Join(", ", devs)));
+            if (assistant && !assistant.TranscribeAvailable)
+            {
+                DiagLastMicStatus = "Voice disabled (health transcribe=false)";
+                Debug.LogWarning("[IXR-DIAG][VOICE] Blocked: assistant.TranscribeAvailable == false");
+                assistant.SetStatus("AI · VOICE DISABLED (no /transcribe STT) — use text or presets");
+                return;
+            }
             if (waitingForPermission) return;
             if (recordingNow) StopAndSubmit();
-            else StartCoroutine(BeginRecording());
+            else StartCoroutine(BeginRecording(++recordingGeneration));
         }
 
-        IEnumerator BeginRecording()
+        IEnumerator BeginRecording(int gen)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone))
@@ -39,6 +54,7 @@ namespace TwinSight
                 float timeout = Time.realtimeSinceStartup + 12f;
                 while (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone) && Time.realtimeSinceStartup < timeout) yield return null;
                 waitingForPermission = false;
+                if (gen != recordingGeneration) yield break;
                 if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone))
                 {
                     if (assistant) assistant.SetStatus("AI · MICROPHONE PERMISSION REQUIRED");
@@ -48,18 +64,30 @@ namespace TwinSight
 #else
             yield return null;
 #endif
+            if (gen != recordingGeneration) yield break;
             if (Microphone.devices.Length == 0)
             {
+                DiagLastMicStatus = "No microphone devices found";
+                Debug.LogWarning("[IXR-DIAG][VOICE] Microphone.devices is empty — cannot record.");
                 if (assistant) assistant.SetStatus("AI · NO MICROPHONE FOUND");
                 yield break;
             }
+            string activeDev = Microphone.devices[0];
             recording = Microphone.Start(null, false, maximumSeconds, sampleRate);
             recordingNow = recording != null;
-            if (assistant) assistant.SetStatus(recordingNow ? "AI · LISTENING — PRESS X AGAIN TO SEND" : "AI · MICROPHONE COULD NOT START");
+            DiagLastMicStatus = recordingNow ? ("Recording started on '" + activeDev + "' (" + sampleRate + " Hz)") : "Microphone.Start returned null";
+            Debug.Log("[IXR-DIAG][VOICE] Recording start: success=" + recordingNow + " device='" + activeDev + "' sampleRate=" + sampleRate);
+            if (recordingNow && assistant) assistant.StopSpeech();
+            bool isXr = UnityEngine.XR.XRSettings.enabled;
+            if (assistant) assistant.SetStatus(recordingNow
+                ? (isXr ? "LISTENING — PRESS X AGAIN TO SEND" : "LISTENING — PRESS V AGAIN TO SEND")
+                : "AI · MICROPHONE COULD NOT START");
         }
 
         public void CancelRecording()
         {
+            recordingGeneration++;
+            waitingForPermission = false;
             if (!recordingNow) return;
             Microphone.End(null);
             recordingNow = false;
@@ -72,17 +100,25 @@ namespace TwinSight
         {
             if (!recordingNow || !recording) return;
             int samplePosition = Mathf.Max(0, Microphone.GetPosition(null));
+            int freq = recording.frequency;
+            int ch = recording.channels;
+            float durationSec = freq > 0 ? (float)samplePosition / freq : 0f;
             Microphone.End(null);
             recordingNow = false;
+            DiagLastMicStatus = "Stopped: " + samplePosition + " samples (" + durationSec.ToString("F2") + "s, " + ch + "ch @ " + freq + "Hz)";
+            Debug.Log("[IXR-DIAG][VOICE] Recording stop: " + DiagLastMicStatus);
             if (samplePosition < sampleRate / 4)
             {
+                DiagLastMicStatus += " — TOO SHORT (<0.25s)";
+                Debug.LogWarning("[IXR-DIAG][VOICE] Recording discarded (too short): " + samplePosition + " samples");
                 if (assistant) assistant.SetStatus("AI · RECORDING TOO SHORT");
                 Destroy(recording); recording = null; return;
             }
-            float[] samples = new float[samplePosition * recording.channels];
+            float[] samples = new float[samplePosition * ch];
             recording.GetData(samples, 0);
-            byte[] wav = EncodeWav(samples, recording.channels, recording.frequency);
+            byte[] wav = EncodeWav(samples, ch, freq);
             Destroy(recording); recording = null;
+            Debug.Log("[IXR-DIAG][VOICE] Uploading WAV metadata only (bytes=" + wav.Length + ", duration=" + durationSec.ToString("F2") + "s) — raw audio NOT logged.");
             if (assistant) assistant.SubmitAudioWav(wav);
         }
 

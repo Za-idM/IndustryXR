@@ -1,0 +1,6 @@
+sessions/*.jsonl
+.env
+.env.local
+.env.*
+!.env.example
+backup_session.json

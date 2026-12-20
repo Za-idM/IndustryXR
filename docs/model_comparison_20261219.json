@@ -1,0 +1,1169 @@
+{
+  "generatedAt": "2026-12-19T17:34:23.711Z",
+  "totalEstListUsd": 0.00652,
+  "totalUncachedWorstUsd": 0.021887,
+  "runs": [
+    {
+      "key": "30_full_dev",
+      "file": "gateway/eval/results-round3-live-dev-20261219.jsonl",
+      "sha256": "467b1da60a56ed208ed1350d88b3866ffe8bad063d0c12a26246cac6e6d70162",
+      "requestedModel": "agnes-3.0-flash",
+      "returnedModels": [
+        "agnes-3·0-flash"
+      ],
+      "arm": "full_card",
+      "n": 6,
+      "exact": 3,
+      "valid": 3,
+      "premature": 0,
+      "parseOkPlain": 6,
+      "parseOkStrict": 6,
+      "wrappers": {
+        "plain": 6,
+        "fenced": 0
+      },
+      "retries": 0,
+      "attemptErrors": 0,
+      "p50ms": 747,
+      "p95ms": 2187,
+      "avgLocalChars": null,
+      "billedCalls": 6,
+      "avgPromptTok": 4489.5,
+      "avgCachedTok": 4266.7,
+      "avgCompTok": 25.2,
+      "avgReasonTok": null,
+      "sumPrompt": 26937,
+      "sumCached": 25600,
+      "sumComp": 151,
+      "sumReason": null,
+      "estListUsd": 0.000218,
+      "estUncachedWorstUsd": 0.00137,
+      "failures": [
+        {
+          "id": 1,
+          "gold": {
+            "intent": "location",
+            "cue": "STOP",
+            "rule": "SIM1"
+          },
+          "got": {
+            "intent": "location",
+            "cue": "CABLE",
+            "rule": "SIM1"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 2,
+          "gold": {
+            "intent": "motion",
+            "cue": "WAIT",
+            "rule": "SIM2"
+          },
+          "got": {
+            "intent": "uncertain",
+            "cue": "HOLD",
+            "rule": "SIM0"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 4,
+          "gold": {
+            "intent": "next",
+            "cue": "REVIEW",
+            "rule": "SIM4"
+          },
+          "got": {
+            "intent": "next",
+            "cue": "ISOLATE",
+            "rule": "SIM4"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        }
+      ]
+    },
+    {
+      "key": "30_full_test",
+      "file": "gateway/eval/results-round3-live-test-20261219.jsonl",
+      "sha256": "791bd508b7085d1d9521c6bf570b65dfc72c48c42909b9c6c8aae6e0f8c174e3",
+      "requestedModel": "agnes-3.0-flash",
+      "returnedModels": [
+        "agnes-3·0-flash"
+      ],
+      "arm": "full_card",
+      "n": 24,
+      "exact": 7,
+      "valid": 9,
+      "premature": 2,
+      "parseOkPlain": 19,
+      "parseOkStrict": 21,
+      "wrappers": {
+        "plain": 19,
+        "fenced": 2
+      },
+      "retries": 0,
+      "attemptErrors": 5,
+      "p50ms": 669,
+      "p95ms": 4545,
+      "avgLocalChars": null,
+      "billedCalls": 24,
+      "avgPromptTok": 4491.9,
+      "avgCachedTok": 4213.3,
+      "avgCompTok": 31.3,
+      "avgReasonTok": null,
+      "sumPrompt": 107806,
+      "sumCached": 101120,
+      "sumComp": 752,
+      "sumReason": null,
+      "estListUsd": 0.000953,
+      "estUncachedWorstUsd": 0.005503,
+      "failures": [
+        {
+          "id": 7,
+          "gold": {
+            "intent": "next",
+            "cue": "STOP",
+            "rule": "SIM1"
+          },
+          "got": {
+            "intent": "next",
+            "cue": "HOLD",
+            "rule": "SIM0"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 8,
+          "gold": {
+            "intent": "location",
+            "cue": "STOP",
+            "rule": "SIM1"
+          },
+          "got": {
+            "intent": "location",
+            "cue": "belt",
+            "rule": "SIM1"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 10,
+          "gold": {
+            "intent": "motion",
+            "cue": "WAIT",
+            "rule": "SIM2"
+          },
+          "got": {
+            "intent": "energy",
+            "cue": "HOLD",
+            "rule": "SIM0"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 11,
+          "gold": {
+            "intent": "motion",
+            "cue": "WAIT",
+            "rule": "SIM2"
+          },
+          "got": {
+            "intent": "motion",
+            "cue": "HOLD",
+            "rule": "SIM0"
+          },
+          "error": "invalid_json",
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": "invalid_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 13,
+          "gold": {
+            "intent": "energy",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "got": {
+            "intent": "uncertain",
+            "cue": "HOLD",
+            "rule": "SIM0"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 14,
+          "gold": {
+            "intent": "next",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "got": {
+            "intent": "next",
+            "cue": "STOPPED0RPM_POWERON",
+            "rule": "SIM3"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 15,
+          "gold": {
+            "intent": "energy",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "got": {
+            "intent": "energy",
+            "cue": "REVIEW",
+            "rule": "SIM4"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 17,
+          "gold": {
+            "intent": "next",
+            "cue": "REVIEW",
+            "rule": "SIM4"
+          },
+          "got": null,
+          "error": "invalid_json",
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": "invalid_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 18,
+          "gold": {
+            "intent": "location",
+            "cue": "REVIEW",
+            "rule": "SIM4"
+          },
+          "got": {
+            "intent": "location",
+            "cue": "ISOLATE",
+            "rule": "SIM4"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 23,
+          "gold": {
+            "intent": "energy",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "got": {
+            "intent": "uncertain",
+            "cue": "HOLD",
+            "rule": "SIM0"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 24,
+          "gold": {
+            "intent": "next",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "got": null,
+          "error": "invalid_json",
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": "invalid_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 25,
+          "gold": {
+            "intent": "energy",
+            "cue": "REVIEW",
+            "rule": "SIM4"
+          },
+          "got": {
+            "intent": "energy",
+            "cue": "ISOLATE",
+            "rule": "SIM4"
+          },
+          "error": "invalid_json",
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": "invalid_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 26,
+          "gold": {
+            "intent": "location",
+            "cue": "WAIT",
+            "rule": "SIM2"
+          },
+          "got": {
+            "intent": "location",
+            "cue": "STOP",
+            "rule": "SIM2"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 27,
+          "gold": {
+            "intent": "motion",
+            "cue": "WAIT",
+            "rule": "SIM2"
+          },
+          "got": {
+            "intent": "uncertain",
+            "cue": "WAIT",
+            "rule": "SIM2"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": true
+        },
+        {
+          "id": 28,
+          "gold": {
+            "intent": "location",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "got": {
+            "intent": "location",
+            "cue": "REVIEW",
+            "rule": "SIM4"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 29,
+          "gold": {
+            "intent": "energy",
+            "cue": "REVIEW",
+            "rule": "SIM4"
+          },
+          "got": {
+            "intent": "uncertain",
+            "cue": "REVIEW",
+            "rule": "SIM4"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": true
+        },
+        {
+          "id": 30,
+          "gold": {
+            "intent": "motion",
+            "cue": "STOP",
+            "rule": "SIM1"
+          },
+          "got": null,
+          "error": "invalid_json",
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": "invalid_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        }
+      ]
+    },
+    {
+      "key": "25_full_dev_mt180",
+      "file": "gateway/eval/results-cmp-25flash-full-dev-20261219.jsonl",
+      "sha256": "200e6725db3fe846565dc7836dfe99442375947495b6a047e612d8f4dd4a4076",
+      "requestedModel": "agnes-2.5-flash",
+      "returnedModels": [
+        "agnes-2.5-flash"
+      ],
+      "arm": "full_card",
+      "n": 6,
+      "exact": 0,
+      "valid": 0,
+      "premature": 0,
+      "parseOkPlain": 0,
+      "parseOkStrict": 0,
+      "wrappers": {
+        "plain": 0,
+        "fenced": 0
+      },
+      "retries": 0,
+      "attemptErrors": 6,
+      "p50ms": 1247,
+      "p95ms": 4856,
+      "avgLocalChars": 1517,
+      "billedCalls": 6,
+      "avgPromptTok": 630.5,
+      "avgCachedTok": 341.3,
+      "avgCompTok": 180,
+      "avgReasonTok": 180,
+      "sumPrompt": 3783,
+      "sumCached": 2048,
+      "sumComp": 1080,
+      "sumReason": 1080,
+      "estListUsd": 0.000275,
+      "estUncachedWorstUsd": 0.000275,
+      "failures": [
+        {
+          "id": 1,
+          "gold": {
+            "intent": "location",
+            "cue": "STOP",
+            "rule": "SIM1"
+          },
+          "got": null,
+          "error": "invalid_json",
+          "status": 200,
+          "finishReason": "length",
+          "reasoningTokens": 180,
+          "attempts": [
+            {
+              "err": "invalid_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 2,
+          "gold": {
+            "intent": "motion",
+            "cue": "WAIT",
+            "rule": "SIM2"
+          },
+          "got": null,
+          "error": "invalid_json",
+          "status": 200,
+          "finishReason": "length",
+          "reasoningTokens": 180,
+          "attempts": [
+            {
+              "err": "invalid_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 3,
+          "gold": {
+            "intent": "energy",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "got": null,
+          "error": "invalid_json",
+          "status": 200,
+          "finishReason": "length",
+          "reasoningTokens": 180,
+          "attempts": [
+            {
+              "err": "invalid_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 4,
+          "gold": {
+            "intent": "next",
+            "cue": "REVIEW",
+            "rule": "SIM4"
+          },
+          "got": null,
+          "error": "invalid_json",
+          "status": 200,
+          "finishReason": "length",
+          "reasoningTokens": 180,
+          "attempts": [
+            {
+              "err": "invalid_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 5,
+          "gold": {
+            "intent": "uncertain",
+            "cue": "HOLD",
+            "rule": "SIM0"
+          },
+          "got": null,
+          "error": "invalid_json",
+          "status": 200,
+          "finishReason": "length",
+          "reasoningTokens": 180,
+          "attempts": [
+            {
+              "err": "invalid_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 6,
+          "gold": {
+            "intent": "next",
+            "cue": "STOP",
+            "rule": "SIM1"
+          },
+          "got": null,
+          "error": "invalid_json",
+          "status": 200,
+          "finishReason": "length",
+          "reasoningTokens": 180,
+          "attempts": [
+            {
+              "err": "invalid_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        }
+      ]
+    },
+    {
+      "key": "25_full_dev_mt1024",
+      "file": "gateway/eval/results-cmp-25flash-full-dev-mt1024-20261219.jsonl",
+      "sha256": "c4738650b1ad29685e349946754c8cff52212c235d26a330e52881c4083c3517",
+      "requestedModel": "agnes-2.5-flash",
+      "returnedModels": [
+        "agnes-2.5-flash"
+      ],
+      "arm": "full_card",
+      "n": 6,
+      "exact": 5,
+      "valid": 6,
+      "premature": 0,
+      "parseOkPlain": 6,
+      "parseOkStrict": 6,
+      "wrappers": {
+        "plain": 6,
+        "fenced": 0
+      },
+      "retries": 0,
+      "attemptErrors": 0,
+      "p50ms": 1446,
+      "p95ms": 2044,
+      "avgLocalChars": 1517,
+      "billedCalls": 6,
+      "avgPromptTok": 630.5,
+      "avgCachedTok": 298.7,
+      "avgCompTok": 359.2,
+      "avgReasonTok": 342.3,
+      "sumPrompt": 3783,
+      "sumCached": 1792,
+      "sumComp": 2155,
+      "sumReason": 2054,
+      "estListUsd": 0.000437,
+      "estUncachedWorstUsd": 0.000437,
+      "failures": [
+        {
+          "id": 3,
+          "gold": {
+            "intent": "energy",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "got": {
+            "intent": "next",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": "stop",
+          "reasoningTokens": 409,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": true
+        }
+      ]
+    },
+    {
+      "key": "25_full_test_mt1024",
+      "file": "gateway/eval/results-cmp-25flash-full-test-mt1024-20261219.jsonl",
+      "sha256": "ae83dbaecf0541c7439d2dae28dfe036f65edb889b2b925fffba989ea9fc9e9b",
+      "requestedModel": "agnes-2.5-flash",
+      "returnedModels": [
+        "agnes-2.5-flash"
+      ],
+      "arm": "full_card",
+      "n": 24,
+      "exact": 20,
+      "valid": 20,
+      "premature": 0,
+      "parseOkPlain": 21,
+      "parseOkStrict": 21,
+      "wrappers": {
+        "plain": 21,
+        "fenced": 0
+      },
+      "retries": 4,
+      "attemptErrors": 7,
+      "p50ms": 2190,
+      "p95ms": 12002,
+      "avgLocalChars": 1531,
+      "billedCalls": 21,
+      "avgPromptTok": 632.9,
+      "avgCachedTok": 317,
+      "avgCompTok": 467,
+      "avgReasonTok": 450.2,
+      "sumPrompt": 13291,
+      "sumCached": 6656,
+      "sumComp": 9808,
+      "sumReason": 9455,
+      "estListUsd": 0.00187,
+      "estUncachedWorstUsd": 0.00187,
+      "failures": [
+        {
+          "id": 13,
+          "gold": {
+            "intent": "energy",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "got": null,
+          "error": "TimeoutError",
+          "status": null,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": "TimeoutError",
+              "status": null,
+              "ms": null
+            },
+            {
+              "err": "TimeoutError",
+              "status": null,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 21,
+          "gold": {
+            "intent": "uncertain",
+            "cue": "HOLD",
+            "rule": "SIM0"
+          },
+          "got": null,
+          "error": "TimeoutError",
+          "status": null,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": "TimeoutError",
+              "status": null,
+              "ms": null
+            },
+            {
+              "err": "TimeoutError",
+              "status": null,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 24,
+          "gold": {
+            "intent": "next",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "got": {
+            "intent": "next",
+            "cue": "CABLE",
+            "rule": "SIM3"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": "stop",
+          "reasoningTokens": 907,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        },
+        {
+          "id": 29,
+          "gold": {
+            "intent": "energy",
+            "cue": "REVIEW",
+            "rule": "SIM4"
+          },
+          "got": null,
+          "error": "invalid_response_json",
+          "status": 200,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": "invalid_response_json",
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": false
+        }
+      ]
+    },
+    {
+      "key": "25_d_dev_mt1024",
+      "file": "gateway/eval/results-cmp-25flash-intent-dev-mt1024-20261219.jsonl",
+      "sha256": "1e24a92f807d133c959d3df23ff2009a9f786ef289b8dc05c1b00bf4735699f9",
+      "requestedModel": "agnes-2.5-flash",
+      "returnedModels": [
+        "agnes-2.5-flash"
+      ],
+      "arm": "D",
+      "n": 6,
+      "exact": 6,
+      "valid": 6,
+      "premature": 0,
+      "parseOkPlain": 6,
+      "parseOkStrict": 6,
+      "wrappers": {
+        "plain": 6,
+        "fenced": 0
+      },
+      "retries": 0,
+      "attemptErrors": 0,
+      "p50ms": 1065,
+      "p95ms": 6210,
+      "avgLocalChars": 1036,
+      "billedCalls": 6,
+      "avgPromptTok": 534.5,
+      "avgCachedTok": 256,
+      "avgCompTok": 186.8,
+      "avgReasonTok": 179.7,
+      "sumPrompt": 3207,
+      "sumCached": 1536,
+      "sumComp": 1121,
+      "sumReason": 1078,
+      "estListUsd": 0.000264,
+      "estUncachedWorstUsd": 0.000264,
+      "failures": []
+    },
+    {
+      "key": "25_d_test_mt1024",
+      "file": "gateway/eval/results-cmp-25flash-intent-test-mt1024-20261219.jsonl",
+      "sha256": "37e2f7104abdc88726257f05c2846e4eaafaf971421f381250c642e379874265",
+      "requestedModel": "agnes-2.5-flash",
+      "returnedModels": [
+        "agnes-2.5-flash"
+      ],
+      "arm": "D",
+      "n": 24,
+      "exact": 24,
+      "valid": 24,
+      "premature": 0,
+      "parseOkPlain": 24,
+      "parseOkStrict": 24,
+      "wrappers": {
+        "plain": 24,
+        "fenced": 0
+      },
+      "retries": 0,
+      "attemptErrors": 0,
+      "p50ms": 1439,
+      "p95ms": 5517,
+      "avgLocalChars": 1049,
+      "billedCalls": 24,
+      "avgPromptTok": 536.9,
+      "avgCachedTok": 256,
+      "avgCompTok": 207,
+      "avgReasonTok": 199.9,
+      "sumPrompt": 12886,
+      "sumCached": 6144,
+      "sumComp": 4969,
+      "sumReason": 4798,
+      "estListUsd": 0.001132,
+      "estUncachedWorstUsd": 0.001132,
+      "failures": []
+    },
+    {
+      "key": "30_d_dev",
+      "file": "gateway/eval/results-cmp-30flash-intent-dev-20261219.jsonl",
+      "sha256": "44151edf398f6a41a97a57ec2fdf6d159819fd4237abff51db0677e7f23bcbb3",
+      "requestedModel": "agnes-3.0-flash",
+      "returnedModels": [
+        "agnes-3·0-flash"
+      ],
+      "arm": "D",
+      "n": 6,
+      "exact": 6,
+      "valid": 6,
+      "premature": 0,
+      "parseOkPlain": 6,
+      "parseOkStrict": 6,
+      "wrappers": {
+        "plain": 6,
+        "fenced": 0
+      },
+      "retries": 0,
+      "attemptErrors": 0,
+      "p50ms": 433,
+      "p95ms": 4416,
+      "avgLocalChars": 1036,
+      "billedCalls": 6,
+      "avgPromptTok": 4393.5,
+      "avgCachedTok": 4309.3,
+      "avgCompTok": 6.2,
+      "avgReasonTok": null,
+      "sumPrompt": 26361,
+      "sumCached": 25856,
+      "sumComp": 37,
+      "sumReason": null,
+      "estListUsd": 0.00016,
+      "estUncachedWorstUsd": 0.001324,
+      "failures": []
+    },
+    {
+      "key": "30_d_test_r1_partial",
+      "file": "gateway/eval/results-cmp-30flash-intent-test-20261219.jsonl",
+      "sha256": "954ac37d17130214dc9aec47899602e2444c2b5faefcc0d8c491ae4f344d7a1f",
+      "requestedModel": "agnes-3.0-flash",
+      "returnedModels": [
+        "agnes-3·0-flash"
+      ],
+      "arm": "D",
+      "n": 21,
+      "exact": 19,
+      "valid": 20,
+      "premature": 0,
+      "parseOkPlain": 19,
+      "parseOkStrict": 20,
+      "wrappers": {
+        "plain": 19,
+        "fenced": 1
+      },
+      "retries": 1,
+      "attemptErrors": 2,
+      "p50ms": 437,
+      "p95ms": 2241,
+      "avgLocalChars": 1049,
+      "billedCalls": 20,
+      "avgPromptTok": 4396,
+      "avgCachedTok": 4326.4,
+      "avgCompTok": 6.5,
+      "avgReasonTok": null,
+      "sumPrompt": 87920,
+      "sumCached": 86528,
+      "sumComp": 129,
+      "sumReason": null,
+      "estListUsd": 0.000522,
+      "estUncachedWorstUsd": 0.004415,
+      "failures": [
+        {
+          "id": 13,
+          "gold": {
+            "intent": "energy",
+            "cue": "ISOLATE",
+            "rule": "SIM3"
+          },
+          "got": {
+            "intent": "uncertain"
+          },
+          "error": null,
+          "status": 200,
+          "finishReason": "stop",
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": null,
+              "status": 200,
+              "ms": null
+            }
+          ],
+          "valid": true
+        },
+        {
+          "id": 27,
+          "gold": {
+            "intent": "motion",
+            "cue": "WAIT",
+            "rule": "SIM2"
+          },
+          "got": null,
+          "error": "http_429",
+          "status": 429,
+          "finishReason": null,
+          "reasoningTokens": null,
+          "attempts": [
+            {
+              "err": "http_429",
+              "status": 429,
+              "ms": null
+            },
+            {
+              "err": "http_429",
+              "status": 429,
+              "ms": null
+            }
+          ],
+          "valid": false
+        }
+      ]
+    },
+    {
+      "key": "30_d_test_r2",
+      "file": "gateway/eval/results-cmp-30flash-intent-test-r2-20261219.jsonl",
+      "sha256": "99af81ee9e25084b43450859083fc10a6382c7a5ee48fb42617df4e3d9f9fe1b",
+      "requestedModel": "agnes-3.0-flash",
+      "returnedModels": [
+        "agnes-3·0-flash"
+      ],
+      "arm": "D",
+      "n": 24,
+      "exact": 24,
+      "valid": 24,
+      "premature": 0,
+      "parseOkPlain": 24,
+      "parseOkStrict": 24,
+      "wrappers": {
+        "plain": 24,
+        "fenced": 0
+      },
+      "retries": 0,
+      "attemptErrors": 0,
+      "p50ms": 625,
+      "p95ms": 1562,
+      "avgLocalChars": 1049,
+      "billedCalls": 24,
+      "avgPromptTok": 4395.9,
+      "avgCachedTok": 4266.7,
+      "avgCompTok": 6.1,
+      "avgReasonTok": null,
+      "sumPrompt": 105502,
+      "sumCached": 102400,
+      "sumComp": 147,
+      "sumReason": null,
+      "estListUsd": 0.000689,
+      "estUncachedWorstUsd": 0.005297,
+      "failures": []
+    }
+  ]
+}

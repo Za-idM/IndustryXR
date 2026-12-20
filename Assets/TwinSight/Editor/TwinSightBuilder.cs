@@ -392,12 +392,26 @@ namespace TwinSight.Editor
                 stateRegistry.faults = faults;
                 var assistant = host.AddComponent<GroqAssistantController>();
                 assistant.stateRegistry = stateRegistry;
-                assistant.proxyEndpoint = "https://twinsight-groq-proxy.vrsimsheet.workers.dev/assistant";
+                assistant.machine = machine;
+                assistant.faults = faults;
+                assistant.gatewayBaseUrl = "http://localhost:8787";
+                assistant.proxyEndpoint = "";
+                var telemetry = host.AddComponent<SessionTelemetry>();
+                telemetry.machine = machine;
+                telemetry.faults = faults;
+                telemetry.gatewayBaseUrl = "http://localhost:8787";
+                var safetyGate = host.AddComponent<SafetyGateUi>();
+                safetyGate.assistant = assistant;
+                safetyGate.telemetry = telemetry;
+                safetyGate.machine = machine;
+                safetyGate.gatewayBaseUrl = "http://localhost:8787";
+                assistant.telemetry = telemetry;
+                assistant.safetyGate = safetyGate;
                 var assistantGesture = host.AddComponent<AssistantGestureBridge>();
                 assistantGesture.assistant = assistant;
                 experience.assistant = assistant;
                 experience.ResetView();
-                Canvas trainingCanvas = BuildUI(experience, assistant);
+                Canvas trainingCanvas = BuildUI(experience, assistant, safetyGate);
 
                 Vector3 wallToViewer = Vector3.ProjectOnPlane(cam.transform.position - bounds.center, Vector3.up).normalized;
                 if (wallToViewer.sqrMagnitude < .01f) wallToViewer = Vector3.back;
@@ -457,7 +471,7 @@ namespace TwinSight.Editor
                 File.WriteAllText(Root + "/BuildReport.txt",
                     "Built " + DateTime.Now + "\nScene: " + ScenePath + "\nSelectable components: " + parts + "\nColliders: " + colliders +
                     "\nPhysical interactions: " + interactions + "\nModel bounds: " + bounds.size +
-                    "\nPASS: Quest XR origin, hand pinch bridges, voice capture, lever, grip wheel, combined start/stop, RPM knob, three fault triggers, cable reconnection, jammed-sheet alignment, direct belt reseating, Groq recovery state, drive animation, sheet output and motor audio configured.\n");
+                    "\nPASS: Quest XR origin, hand pinch bridges, voice capture, lever, grip wheel, combined start/stop, RPM knob, three fault triggers, cable reconnection, jammed-sheet alignment, direct belt reseating, checked assistant recovery state, SafetyGateUi, SessionTelemetry, drive animation, sheet output and motor audio configured.\n");
                 File.WriteAllText(BuildVersionPath, BuildVersion);
                 Debug.Log("TwinSight sheet-straightener lab built successfully.");
             }
@@ -721,7 +735,7 @@ namespace TwinSight.Editor
             rect.gameObject.AddComponent<Image>().color = new Color(.045f, .067f, .095f, .94f);
             return rect;
         }
-        static Canvas BuildUI(DesktopExperience e, GroqAssistantController assistant)
+        static Canvas BuildUI(DesktopExperience e, GroqAssistantController assistant, SafetyGateUi safetyGate)
         {
             var canvasObject = new GameObject("Training UI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             var canvas = canvasObject.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -751,7 +765,8 @@ namespace TwinSight.Editor
             text.font = font; text.text = "VR: INDEX FINGERTIP press buttons  ·  THUMB + INDEX grab  ·  LEFT THUMB + MIDDLE voice     |     DESKTOP: CLICK / DRAG controls  ·  RIGHT DRAG orbit";
             text.fontSize = 14; text.alignment = TextAnchor.MiddleCenter; text.color = new Color(.65f, .76f, .86f); text.raycastTarget = false;
 
-            var aiPanel = Panel("AI Assistant", canvas.transform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(24, 100), new Vector2(430, 330));
+            var aiPanel = Panel("AI Assistant", canvas.transform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(24, 100), new Vector2(460, 356));
+            if (safetyGate) safetyGate.assistantPanel = aiPanel;
             assistant.statusText = Label(aiPanel, "AI · WAITING FOR WORDS", 13, new Vector2(18, -16), new Vector2(394, 24), new Color(.45f, .78f, .95f));
             assistant.transcriptText = Label(aiPanel, "YOU\nPerform the assistant gesture and speak.", 14, new Vector2(18, -52), new Vector2(394, 65), new Color(.72f, .78f, .84f));
             assistant.responseText = Label(aiPanel, "ASSISTANT\nMachine state is ready. Configure the secure proxy URL, then type a test question below.", 14, new Vector2(18, -122), new Vector2(394, 110), new Color(.45f, .9f, .74f));

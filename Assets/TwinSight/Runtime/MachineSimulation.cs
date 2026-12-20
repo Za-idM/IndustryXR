@@ -29,16 +29,29 @@ namespace TwinSight
         public float acceleration = 32f;
         public float sheetSpeed = .34f;
         public const float PulleyRatio = 0.35512799f / 1.026288f;
+        public const float ZeroSpeedThresholdRpm = 1f;
 
         readonly List<GameObject> finishedSheets = new List<GameObject>();
         Vector3[] pressHeadHomeWorld;
         Vector3 pressToolHomeWorld;
         float outputLength;
         float processPhase;
+        bool revInitialized;
+        bool lastRevZero;
+        bool lastRevStop;
+        bool lastRevPower;
+        int lastRevFault;
+        bool lastRevJam;
+        bool lastRevBelt;
+        bool lastRevCable;
 
         public float CurrentRpm { get; private set; }
         public bool MainPowerOn { get; private set; }
         public bool RunRequested { get; private set; }
+        public bool StopRequested => !RunRequested;
+        public bool IsZeroSpeed => CurrentRpm < ZeroSpeedThresholdRpm;
+        public bool HasValidRpmReading { get; private set; } = true;
+        public int StateRevision { get; private set; }
         public float GripSetting01 { get; private set; }
         public int FinishedSheetCount { get; private set; }
         public float DrivenRpm => CurrentRpm * PulleyRatio * (faults ? faults.RollerSpeedMultiplier : 1f);
@@ -48,14 +61,14 @@ namespace TwinSight
         {
             get
             {
-                if (!MainPowerOn) return CurrentRpm > .1f ? "POWER OFF · COASTING" : "POWER ISOLATED";
+                if (!MainPowerOn) return !IsZeroSpeed ? "POWER OFF · COASTING" : "POWER ISOLATED";
                 if (RunRequested)
                 {
                     if (faults && faults.SheetJammed) return "MATERIAL FEED STOPPED";
                     if (faults && faults.BeltSlipping) return "DRIVE SPEED ABNORMAL";
                     return Mathf.Abs(CurrentRpm - operatingRpm) < .2f ? "STRAIGHTENING" : "DRIVE STARTING";
                 }
-                return CurrentRpm > .1f ? "STOPPING" : "READY";
+                return !IsZeroSpeed ? "STOPPING" : "READY";
             }
         }
         public string LastAction { get; private set; } = "Open the cabinet and switch the yellow power lever ON.";
@@ -76,6 +89,7 @@ namespace TwinSight
         {
             MainPowerOn = enabled;
             if (!enabled) RunRequested = false;
+            RefreshStateRevision();
             LastAction = enabled
                 ? "Main power ON. Set grip and RPM, then press the red START / STOP button."
                 : "Main power isolated. The drive is coasting to a safe stop.";
@@ -88,13 +102,57 @@ namespace TwinSight
             if (GripSetting01 < requiredGrip) { LastAction = "Start rejected: increase loading grip for the installed material."; return; }
             if (faults && faults.BlocksStart) { LastAction = "Start command received, but the drive did not energize. Diagnose the control circuit."; return; }
             RunRequested = true;
+            RefreshStateRevision();
             LastAction = "START / STOP pressed. Motor, belt, rollers and sheet feed are accelerating.";
         }
 
         public void StopMachine()
         {
             RunRequested = false;
+            RefreshStateRevision();
             LastAction = "START / STOP pressed. Sheet feed stopped and the drive is slowing to rest.";
+        }
+
+        public int RefreshStateRevision()
+        {
+            bool zero = IsZeroSpeed;
+            bool stop = StopRequested;
+            bool power = MainPowerOn;
+            int fault = faults ? (int)faults.ActiveFault : 0;
+            bool jam = faults && faults.SheetJammed;
+            bool belt = faults && faults.BeltSlipping;
+            bool cable = !faults || faults.CableConnected;
+            if (!revInitialized)
+            {
+                revInitialized = true;
+                lastRevZero = zero;
+                lastRevStop = stop;
+                lastRevPower = power;
+                lastRevFault = fault;
+                lastRevJam = jam;
+                lastRevBelt = belt;
+                lastRevCable = cable;
+                return StateRevision;
+            }
+            if (zero != lastRevZero || stop != lastRevStop || power != lastRevPower ||
+                fault != lastRevFault || jam != lastRevJam || belt != lastRevBelt || cable != lastRevCable)
+            {
+                StateRevision++;
+                lastRevZero = zero;
+                lastRevStop = stop;
+                lastRevPower = power;
+                lastRevFault = fault;
+                lastRevJam = jam;
+                lastRevBelt = belt;
+                lastRevCable = cable;
+            }
+            return StateRevision;
+        }
+
+        public void SetRpmReadingValid(bool valid)
+        {
+            HasValidRpmReading = valid;
+            StateRevision++;
         }
 
         public void ToggleMachine() { if (RunRequested || CurrentRpm > 1f) StopMachine(); else StartMachine(); }
@@ -128,6 +186,7 @@ namespace TwinSight
             if (faults) faults.Advance(seconds);
             float target = MainPowerOn && RunRequested ? operatingRpm : 0f;
             CurrentRpm = Mathf.MoveTowards(CurrentRpm, target, acceleration * Mathf.Max(0f, seconds));
+            RefreshStateRevision();
             float motorDegrees = CurrentRpm * 6f * seconds;
             float drivenDegrees = DrivenRpm * 6f * seconds;
             if (motorPivot) motorPivot.Rotate(Vector3.right, motorDegrees, Space.Self);

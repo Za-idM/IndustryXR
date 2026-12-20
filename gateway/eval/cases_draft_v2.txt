@@ -1,0 +1,27 @@
+# DRAFT_V2 — SYNTHETIC / AGENT-GENERATED — PENDING HUMAN REVIEW AND FREEZE
+# Do NOT treat as an independent holdout until edited/reviewed by another teammate.
+# Format: split|fault|phase|intent|question
+test|jam|running|next|The sheet folded up during feeding. How should I handle this first?
+test|jam|running|location|Point me to the part where the material is stuck.
+test|jam|running|motion|Even though the output looks quiet, is the drive still turning?
+test|jam|coasting|motion|I tapped the red button a second ago. Have the rollers actually stopped?
+test|jam|coasting|energy|Not asking about speed — did stopping also disconnect the main supply?
+test|jam|coasting|location|Which piece inside the machine do I need to inspect once it stops?
+test|jam|rest|energy|Zero is on the readout, so is electrical supply cut or still live?
+test|jam|rest|next|It reads zero RPM now. What remains before I touch the skewed sheet?
+test|jam|isolated|next|I flipped the yellow lever down after it coasted to zero. Am I ready to check the sheet?
+test|jam|isolated|location|Show me the exact object on the rollers that needs realignment.
+test|jam|unknown|uncertain|The speed gauge froze and went blank. Should I trust what it last showed?
+test|cable|running|next|Nothing responds properly on start. What is my opening action?
+test|cable|running|energy|Wait, is the cabinet still live even though the start button did nothing?
+test|cable|coasting|motion|I pressed stop after noticing the loose lead. Has the shaft come to rest?
+test|cable|coasting|location|Where on the cabinet is the connector target located?
+test|cable|rest|energy|Everything sounds silent now. Does that confirm virtual isolation?
+test|cable|rest|next|What comes between verifying zero speed and handling the cable?
+test|cable|isolated|location|Which cable plug should I look at before interacting?
+test|cable|isolated|energy|Did pulling the yellow lever remove simulated cabinet power?
+test|cable|unknown|uncertain|Someone told me the motor stopped, but my screen shows no number. Is that valid?
+test|belt|running|motion|Ignore the wobble for a moment — is the motor pulley still spinning fast?
+test|belt|coasting|motion|After hitting stop, is the driven belt loop fully stationary yet?
+test|belt|rest|next|Zero speed is confirmed. What single action is missing before reseating the belt?
+test|belt|isolated|location|Highlight the loose belt area I am supposed to review.

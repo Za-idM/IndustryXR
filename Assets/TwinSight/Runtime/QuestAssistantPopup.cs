@@ -15,6 +15,8 @@ namespace TwinSight
         RectTransform popupRoot;
 
         public bool IsVisible => assistantPanel && assistantPanel.gameObject.activeSelf;
+        public RectTransform PopupCanvasRoot => popupRoot;
+        public RectTransform AssistantPanelRect => assistantPanel;
 
         public void Initialize(Camera camera, Canvas trainingCanvas, QuestVoiceInput voice)
         {
@@ -22,8 +24,14 @@ namespace TwinSight
             voiceInput = voice;
             if (!xrCamera || !trainingCanvas || assistantPanel) return;
 
-            foreach (var candidate in trainingCanvas.GetComponentsInChildren<RectTransform>(true))
-                if (candidate.name == "AI Assistant") { assistantPanel = candidate; break; }
+            var assistant = voiceInput ? voiceInput.assistant : FindObjectOfType<GroqAssistantController>();
+            if (assistant && assistant.safetyGate && assistant.safetyGate.assistantPanel)
+                assistantPanel = assistant.safetyGate.assistantPanel;
+            if (!assistantPanel)
+            {
+                foreach (var candidate in trainingCanvas.GetComponentsInChildren<RectTransform>(true))
+                    if (candidate.name == "AI Assistant") { assistantPanel = candidate; break; }
+            }
             if (!assistantPanel) return;
 
             var popup = new GameObject("AI Assistant Popup Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -45,6 +53,8 @@ namespace TwinSight
             assistantPanel.pivot = new Vector2(.5f, .5f);
             assistantPanel.anchoredPosition = Vector2.zero;
             assistantPanel.sizeDelta = new Vector2(520f, 380f);
+            if (assistant && assistant.safetyGate)
+                assistant.safetyGate.BindPanel(assistantPanel, popupRoot, true);
             ArrangeContent();
             assistantPanel.gameObject.SetActive(false);
         }
@@ -55,7 +65,7 @@ namespace TwinSight
             if (!assistant) return;
             Place(assistant.statusText, new Vector2(20f, -18f), new Vector2(480f, 28f));
             Place(assistant.transcriptText, new Vector2(20f, -62f), new Vector2(480f, 72f));
-            Place(assistant.responseText, new Vector2(20f, -142f), new Vector2(480f, 205f));
+            Place(assistant.responseText, new Vector2(20f, -142f), new Vector2(480f, 190f));
             if (assistant.responseText)
             {
                 assistant.responseText.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -64,6 +74,23 @@ namespace TwinSight
             if (assistant.desktopTestInput) assistant.desktopTestInput.gameObject.SetActive(false);
             Transform ask = assistantPanel.Find("Ask");
             if (ask) ask.gameObject.SetActive(false);
+            // Keep VR-accessible preset bar visible so headset users can ask,
+            // revise, open the static guide, and retry even without voice STT.
+            if (assistant.safetyGate) assistant.safetyGate.ApplyPopupLayout();
+            else
+            {
+                Transform presetBar = assistantPanel.Find("Preset Bar");
+                if (presetBar)
+                {
+                    var rt = presetBar as RectTransform;
+                    if (rt)
+                    {
+                        rt.anchoredPosition = new Vector2(20f, -342f);
+                        rt.sizeDelta = new Vector2(480f, 28f);
+                    }
+                    presetBar.gameObject.SetActive(true);
+                }
+            }
         }
 
         static void Place(Text text, Vector2 position, Vector2 size)
@@ -78,20 +105,31 @@ namespace TwinSight
 
         public void HandleXButton()
         {
+            var assistant = voiceInput ? voiceInput.assistant : null;
+            bool voiceAllowed = assistant == null || assistant.TranscribeAvailable;
             if (!IsVisible)
             {
-                assistantPanel.gameObject.SetActive(true);
-                if (voiceInput) voiceInput.ToggleRecording();
+                // Open silently first so VR users can operate presets without immediately recording!
+                if (assistantPanel) assistantPanel.gameObject.SetActive(true);
+                if (assistant)
+                {
+                    assistant.SetStatus(voiceAllowed
+                        ? "ASK AGNES · POINT + TRIGGER a button, or press X again to speak"
+                        : "ASK AGNES · POINT + TRIGGER a preset (voice STT disabled)");
+                }
                 return;
             }
-            if (voiceInput) voiceInput.ToggleRecording();
+            if (voiceAllowed && voiceInput) voiceInput.ToggleRecording();
+            else if (assistant) assistant.SetStatus("AI · VOICE DISABLED — point + trigger a VR preset");
         }
 
         public void ShowPreview() { if (assistantPanel) assistantPanel.gameObject.SetActive(true); }
 
         public void Hide()
         {
-            if (voiceInput && voiceInput.IsRecording) voiceInput.CancelRecording();
+            if (voiceInput) voiceInput.CancelRecording();
+            var assistant = voiceInput ? voiceInput.assistant : null;
+            if (assistant) assistant.InvalidatePendingOnHide();
             if (assistantPanel) assistantPanel.gameObject.SetActive(false);
         }
     }

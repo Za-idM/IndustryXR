@@ -1,0 +1,17 @@
+{
+  "name": "industryxr-gateway",
+  "version": "3.0.0",
+  "private": true,
+  "description": "IndustryXR local gateway: v2 checked Agnes coaching adapter, deterministic session reducer, replayable JSONL store, and offline report UI.",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node start-with-env.mjs",
+    "start:no-env": "node server.js",
+    "test": "node --test eval/bench.test.mjs test/coach.test.mjs test/status.test.mjs test/server.test.mjs test/parser_hybrid.test.mjs test/instructor.test.mjs test/IndustryXR_Audit.test.mjs",
+    "bench:dev": "node eval/bench.mjs baseline dev",
+    "bench:test": "node eval/bench.mjs baseline test",
+    "replay:c": "node eval/bench.mjs replay-c eval/results-round3-live-test-20261219.jsonl"
+  }
+}

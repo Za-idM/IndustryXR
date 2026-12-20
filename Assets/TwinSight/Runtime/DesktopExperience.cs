@@ -61,7 +61,7 @@ namespace TwinSight
                     yaw += delta.x * .15f;
                     pitch = Mathf.Clamp(pitch - delta.y * .15f, 5f, 75f);
                 }
-                if (mouse != null) distance = Mathf.Clamp(distance - mouse.scroll.ReadValue().y / 240f, 3.5f, 14f);
+                if (mouse != null) distance = Mathf.Clamp(distance - mouse.scroll.ReadValue().y / 90f, 2.2f, 14f);
 
                 if (mouse != null && mouse.leftButton.wasPressedThisFrame)
                 {

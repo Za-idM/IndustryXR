@@ -9,6 +9,26 @@ namespace TwinSight
         public MachineFaultController faults;
 
         [Serializable]
+        public sealed class CoachingSnapshot
+        {
+            public string fault;
+            public string faultId;
+            public float rpm;
+            public float motorRpm;
+            public float drivenRpm;
+            public bool hasDrivenRpm;
+            public bool jamEngaged;
+            public bool beltSlipping;
+            public bool rpmMissing;
+            public bool stopRequested;
+            public bool isolated;
+            public bool zeroSpeedVerified;
+            public int stateRevision;
+            public string capturedAt;
+            public string guideVersion = "v1";
+        }
+
+        [Serializable]
         sealed class MachineSnapshot
         {
             public string machine = "coil-fed sheet straightener";
@@ -42,6 +62,31 @@ namespace TwinSight
         {
             if (!machine) machine = FindObjectOfType<MachineSimulation>();
             if (!faults) faults = FindObjectOfType<MachineFaultController>();
+        }
+
+        public CoachingSnapshot GetCoachingSnapshot()
+        {
+            bool hasMachine = machine != null;
+            bool hasRpm = hasMachine && machine.HasValidRpmReading;
+            string faultKey = faults ? faults.ActiveFaultKey : "";
+            return new CoachingSnapshot
+            {
+                fault = faultKey,
+                faultId = faults ? faults.ActiveFaultId : "",
+                rpm = hasRpm ? machine.CurrentRpm : -1f,
+                motorRpm = hasRpm ? machine.CurrentRpm : -1f,
+                drivenRpm = hasRpm ? machine.DrivenRpm : -1f,
+                hasDrivenRpm = hasRpm,
+                jamEngaged = faults && faults.SheetJammed,
+                beltSlipping = faults && faults.BeltSlipping,
+                rpmMissing = !hasRpm,
+                stopRequested = hasMachine && machine.StopRequested,
+                isolated = hasMachine && !machine.MainPowerOn,
+                zeroSpeedVerified = hasRpm && machine.IsZeroSpeed,
+                stateRevision = hasMachine ? machine.StateRevision : 0,
+                capturedAt = DateTime.UtcNow.ToString("o"),
+                guideVersion = "v1"
+            };
         }
 
         public string GetMachineStateJson()

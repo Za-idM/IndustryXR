@@ -1,0 +1,18 @@
+// Namespace declaration required by AGP 8.x (Unity 6 Gradle project generation).
+// Without this, Gradle fails with "Namespace not specified" for this library
+// module. The namespace matches the app's applicationId package.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.DefaultCompany.vrsimV1.twinwrightlib'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 32
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

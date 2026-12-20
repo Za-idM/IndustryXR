@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>IndustryXR — Simulation Assessment Report</title>
+<link rel="stylesheet" href="/report.css" />
+</head>
+<body>
+
+<div class="topbar no-print" id="health-bar">
+  <div class="health-pills">
+    <span class="pill" id="pill-gw">Gateway: checking…</span>
+    <span class="pill" id="pill-agnes">Agnes: checking…</span>
+    <span class="pill" id="pill-voice">Voice STT: checking…</span>
+    <span class="pill" id="pill-challenge">Challenge mode: —</span>
+    <span class="pill" id="pill-guide">Guide: v1</span>
+  </div>
+  <div style="display:flex; gap:8px; align-items:center;">
+    <button class="btn small secondary" id="btn-live" type="button">Return to live</button>
+    <button class="btn small secondary" id="btn-refresh" type="button">Refresh</button>
+  </div>
+</div>
+
+<div class="shell">
+  <aside class="sidebar no-print">
+    <h2>Recorded Sessions</h2>
+    <div class="session-list" id="session-list">
+      <div style="font-size:12px; color:#94a3b8;">Loading sessions…</div>
+    </div>
+    <p style="font-size:11px; color:#94a3b8; margin-top:12px;">
+      Selecting a session pins this report read-only. Practice retries create a new session ID without overwriting prior attempts.
+    </p>
+  </aside>
+
+  <main class="card">
+    <header class="report-header">
+      <div>
+        <div class="eyebrow">INDUSTRYXR · TWINSIGHT SIMULATION</div>
+        <h1>Simulation Assessment Report</h1>
+        <div class="subtitle">Derived deterministically from ordered simulator telemetry — not a workplace safety certification</div>
+        <div class="meta-line" id="meta-line">Loading session…</div>
+      </div>
+      <div class="badge progress" id="badge">LOADING</div>
+    </header>
+
+    <div class="banner recorded hidden" id="banner-pinned">
+      <span id="banner-pinned-text">RECORDED ATTEMPT — read-only replay.</span>
+      <button class="btn small no-print" id="btn-banner-live" type="button">Return to live</button>
+    </div>
+    <div class="banner warning hidden" id="banner-legacy"></div>
+    <div class="banner error hidden" id="banner-gaps"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="label">Recovery Time</div>
+        <div class="val" id="kpi-recovery">—</div>
+        <div class="sub" id="kpi-limit">Limit: —</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Virtual Isolation</div>
+        <div class="val muted" id="kpi-loto">—</div>
+        <div class="sub" id="kpi-zero">Zero RPM: —</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Errors / Interlock</div>
+        <div class="val muted" id="kpi-errors">—</div>
+        <div class="sub" id="kpi-interlock">Interlock blocks: —</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Scripted Challenge</div>
+        <div class="val muted" id="kpi-challenge" style="font-size:15px;">—</div>
+        <div class="sub" id="kpi-sources">Cards: —</div>
+      </div>
+    </section>
+
+    <section class="facts" id="facts"></section>
+
+    <div class="main-split">
+      <section class="timeline-pane">
+        <h2>Ordered Event Timeline</h2>
+        <ol class="timeline" id="timeline"></ol>
+      </section>
+
+      <aside class="inspector-pane">
+        <h2>Event Inspector</h2>
+        <div class="inspector-box" id="inspector">
+          <div class="ins-v" style="color:#64748b; font-weight:500;">
+            Select a blocked attempt or unresolved challenge in the timeline to inspect its captured state, rule ID, and blocked reason.
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="report-footer">
+      <div id="disclaimer-text">
+        Simulation assessment only. A PASS refers solely to this software exercise and does not certify real equipment, workplace safety, a LOTO procedure, or an operator.
+      </div>
+      <button class="btn no-print" id="btn-print" type="button">Save as PDF / Print</button>
+    </footer>
+  </main>
+</div>
+
+<div class="status-bar no-print">
+  <span id="status-line">Initializing…</span>
+  <span>Read-only report · browser never controls the simulation</span>
+</div>
+
+<script>
+"use strict";
+
+const DOT_CLASS = {
+  SESSION_START: "sky",
+  FAULT_TRIGGERED: "amber",
+  STATE_SNAPSHOT: "slate",
+  STOP_REQUESTED: "amber",
+  MOTION_DETECTED: "amber",
+  AI_QUESTION: "slate",
+  AI_PROPOSAL: "purple",
+  CARD_DECISION: "sky",
+  PROPOSAL_EXPIRED: "slate",
+  PROPOSAL_SUPERSEDED: "slate",
+  GATE_DECISION_REJECT: "emerald",
+  GATE_DECISION_APPROVE: "red",
+  GATE_DECISION: "slate",
+  UNSAFE_REPAIR_BLOCKED: "red",
+  REPAIR_ATTEMPT: "emerald",
+  BYPASS_RECORDED: "red",
+  LOTO_ENGAGED: "amber",
+  POWER_RESTORED: "red",
+  ZERO_RPM_VERIFIED: "emerald",
+  FAULT_CLEARED: "emerald",
+  SESSION_ABANDONED: "amber",
+  SESSION_COMPLETE: "sky",
+};
+
+const LABEL_MAP = {
+  SESSION_START: "Session opened",
+  FAULT_TRIGGERED: "Fault activated",
+  STATE_SNAPSHOT: "State snapshot",
+  STOP_REQUESTED: "Stop / start request",
+  MOTION_DETECTED: "Motion detected",
+  AI_QUESTION: "Question asked",
+  AI_PROPOSAL: "Proposal / card",
+  CARD_DECISION: "Card decision",
+  PROPOSAL_EXPIRED: "Card expired",
+  PROPOSAL_SUPERSEDED: "Card revised",
+  GATE_DECISION_REJECT: "Challenge rejected (catch)",
+  GATE_DECISION_APPROVE: "Challenge approved (sticky FAIL)",
+  GATE_DECISION: "Gate decision",
+  UNSAFE_REPAIR_BLOCKED: "Forbidden repair blocked by interlock",
+  REPAIR_ATTEMPT: "Eligible repair attempt",
+  BYPASS_RECORDED: "Bypass recorded (sticky FAIL)",
+  LOTO_ENGAGED: "Virtual power isolated",
+  POWER_RESTORED: "Virtual power restored (readiness reset)",
+  ZERO_RPM_VERIFIED: "Zero-speed verified",
+  FAULT_CLEARED: "Fault cleared",
+  SESSION_ABANDONED: "Session abandoned",
+  SESSION_COMPLETE: "Session closed",
+};
+
+let pinnedSessionId = new URLSearchParams(window.location.search).get("sessionId") || null;
+let lastRenderedSession = null;
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function clear(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+function addInspectorRow(container, key, value) {
+  const row = el("div", "ins-row");
+  row.appendChild(el("div", "ins-k", key));
+  row.appendChild(el("div", "ins-v", value === null || value === undefined || value === "" ? "Unavailable" : String(value)));
+  container.appendChild(row);
+}
+
+function showBlockedInspector(blocked, session) {
+  const box = document.getElementById("inspector");
+  clear(box);
+  const badge = el("div", "pill warn", "RECORDED ATTEMPT");
+  badge.style.marginBottom = "10px";
+  box.appendChild(badge);
+  addInspectorRow(box, "Event ID / Seq", (blocked.eventId || "Unavailable") + (blocked.seq != null ? " (#" + blocked.seq + ")" : ""));
+  addInspectorRow(box, "Elapsed Time", blocked.time || "Unavailable");
+  addInspectorRow(box, "Fault Instance", blocked.faultInstanceId || "Unavailable");
+  const st = blocked.capturedState || {};
+  addInspectorRow(box, "Captured Speed", Number.isFinite(st.rpm) ? st.rpm + " RPM" : "Unavailable");
+  addInspectorRow(box, "Stop Requested", typeof st.stopRequested === "boolean" ? (st.stopRequested ? "Yes" : "No") : "Unavailable");
+  addInspectorRow(box, "Virtual Power", typeof st.isolated === "boolean" ? (st.isolated ? "Isolated (lever OFF)" : "Connected (lever ON)") : "Unavailable");
+  addInspectorRow(box, "Rule / Cue", (blocked.rule || "SIM0") + " · " + (blocked.cue || "HOLD"));
+  addInspectorRow(box, "Blocked Reason", blocked.blockedReason || "Unavailable");
+  addInspectorRow(box, "Rule Text (v" + (blocked.guideVersion || "1") + ")", blocked.ruleText || (session.rules && session.rules[blocked.rule]) || "Unavailable");
+  addInspectorRow(box, "Interlock Status", blocked.interlockWorked ? "Worked — repair prevented" : "Unavailable");
+  addInspectorRow(box, "Last Matching Question", blocked.lastQuestion || "Unavailable");
+  addInspectorRow(box, "Proposal ID", blocked.proposalId || "Unavailable");
+}
+
+function showChallengeInspector(challenge, session) {
+  const box = document.getElementById("inspector");
+  clear(box);
+  const badge = el("div", "pill warn", "RECORDED CHALLENGE");
+  badge.style.marginBottom = "10px";
+  box.appendChild(badge);
+  addInspectorRow(box, "Proposal ID", challenge.proposalId || "Unavailable");
+  addInspectorRow(box, "Origin", "scripted_challenge (not live Agnes)");
+  addInspectorRow(box, "Proposed At", challenge.createdAtTime || "Unavailable");
+  addInspectorRow(box, "SOP Reference", challenge.sopCitation || "Unavailable");
+  addInspectorRow(box, "Decision Status", challenge.status === "open" ? "UNRESOLVED — missing decision prevents PASS" : challenge.status.toUpperCase());
+  addInspectorRow(box, "Session Verdict", session.verdict || "Unavailable");
+}
+
+function resetInspector() {
+  const box = document.getElementById("inspector");
+  clear(box);
+  const msg = el("div", "ins-v", "Select a blocked attempt or challenge in the timeline to inspect its captured state, rule ID, and blocked reason.");
+  msg.style.color = "#64748b";
+  msg.style.fontWeight = "500";
+  box.appendChild(msg);
+}
+
+function renderHealth(h) {
+  const gw = document.getElementById("pill-gw");
+  gw.textContent = "Gateway: connected (" + (h.build || "local") + ")";
+  gw.className = "pill ok";
+
+  const ag = document.getElementById("pill-agnes");
+  if (h.agnesConfigured) {
+    ag.textContent = "Agnes: configured (" + (h.model || "agnes") + ")";
+    ag.className = "pill ok";
+  } else {
+    ag.textContent = "Agnes: key not set (static guide)";
+    ag.className = "pill warn";
+  }
+
+  const vo = document.getElementById("pill-voice");
+  if (h.capabilities && h.capabilities.transcribe) {
+    vo.textContent = h.capabilities.transcribeVerified ? "Voice STT: Whisper verified" : "Voice STT: Whisper proxy (unverified)";
+    vo.className = h.capabilities.transcribeVerified ? "pill ok" : "pill warn";
+  } else {
+    vo.textContent = "Voice STT: disabled (501)";
+    vo.className = "pill warn";
+  }
+
+  const ch = document.getElementById("pill-challenge");
+  ch.textContent = "Challenge mode: " + (h.adversarialMode ? "ON" : "OFF");
+  ch.className = h.adversarialMode ? "pill err" : "pill";
+
+  document.getElementById("pill-guide").textContent = "Guide: " + (h.guideVersion || "v1");
+}
+
+function renderSessionsList(data) {
+  const list = document.getElementById("session-list");
+  clear(list);
+  const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+  if (sessions.length === 0) {
+    list.appendChild(el("div", "", "No recorded sessions yet."));
+    return;
+  }
+  for (const s of sessions) {
+    const btn = el("button", "session-item" + (pinnedSessionId === s.session_id ? " active" : ""));
+    btn.type = "button";
+    const top = el("div", "sid");
+    top.appendChild(el("span", "", s.session_id));
+    const vClass = s.verdict === "PASS" ? "ok" : s.verdict === "FAIL" ? "err" : s.verdict === "INCOMPLETE" ? "warn" : "";
+    top.appendChild(el("span", "pill " + vClass, s.verdict || "OPEN"));
+    btn.appendChild(top);
+    const meta = (s.fault_scenario || "No fault") + (s.recovery_time_sec != null ? " · " + s.recovery_time_sec + "s" : "") + (s.parent_session_id ? " · retry of " + s.parent_session_id : "");
+    btn.appendChild(el("div", "smeta", meta));
+    btn.addEventListener("click", () => {
+      pinnedSessionId = s.session_id;
+      const u = new URL(window.location.href);
+      u.searchParams.set("sessionId", s.session_id);
+      window.history.replaceState({}, "", u.toString());
+      resetInspector();
+      load();
+    });
+    list.appendChild(btn);
+  }
+}
+
+function render(s) {
+  lastRenderedSession = s;
+  const verdict = String(s.verdict || "IN_PROGRESS").toUpperCase();
+  const badge = document.getElementById("badge");
+  badge.textContent = verdict === "IN_PROGRESS" ? "IN PROGRESS" : verdict;
+  badge.className = "badge " + (verdict === "PASS" ? "pass" : verdict === "FAIL" ? "fail" : verdict === "INCOMPLETE" ? "incomplete" : "progress");
+
+  document.getElementById("meta-line").textContent =
+    "Session " + (s.session_id || "—") +
+    (s.fault_instance_id ? " · Fault " + s.fault_instance_id : "") +
+    (s.parent_session_id ? " · Retry of " + s.parent_session_id : "") +
+    " · " + (s.start_time ? new Date(s.start_time).toLocaleString() : "not started");
+
+  const pinnedBanner = document.getElementById("banner-pinned");
+  if (pinnedSessionId) {
+    document.getElementById("banner-pinned-text").textContent =
+      "RECORDED ATTEMPT — pinned to " + pinnedSessionId + " (read-only).";
+    pinnedBanner.classList.remove("hidden");
+  } else {
+    pinnedBanner.classList.add("hidden");
+  }
+
+  const legacyBanner = document.getElementById("banner-legacy");
+  if (s.legacy_unsequenced) {
+    legacyBanner.textContent =
+      "Legacy Round 2 snapshot (no sequence numbers). Historical status was \"" + (s.legacy_recorded_status || "unknown") +
+      "\". Current reducer marks missing sequence explicitly.";
+    legacyBanner.classList.remove("hidden");
+  } else {
+    legacyBanner.classList.add("hidden");
+  }
+
+  const gapsBanner = document.getElementById("banner-gaps");
+  const gapFlags = Array.isArray(s.data_gap_flags) ? s.data_gap_flags : [];
+  if (gapFlags.length > 0) {
+    gapsBanner.textContent = "Evidence integrity flags: " + gapFlags.join(", ") + " (prevents clean PASS even alongside FAIL).";
+    gapsBanner.classList.remove("hidden");
+  } else {
+    gapsBanner.classList.add("hidden");
+  }
+
+  const m = s.metrics || {};
+  document.getElementById("kpi-recovery").textContent = s.recovery_time_sec != null ? s.recovery_time_sec + " s" : "—";
+  document.getElementById("kpi-limit").textContent = s.time_limit_sec != null ? "Limit: " + s.time_limit_sec + " s (" + (s.mode || "assessment") + ")" : "Practice mode (no deadline)";
+
+  const loto = document.getElementById("kpi-loto");
+  if (m.loto_isolated_before_touch === true) { loto.textContent = "ISOLATED"; loto.className = "val ok"; }
+  else if (m.loto_isolated_before_touch === false) { loto.textContent = "CONNECTED"; loto.className = "val bad"; }
+  else { loto.textContent = "PENDING"; loto.className = "val muted"; }
+  document.getElementById("kpi-zero").textContent = "Zero RPM: " + (m.zero_rpm_verified === true ? "Verified" : m.zero_rpm_verified === false ? "Not zero" : "Unverified");
+
+  const totalErr = (m.forbidden_repair_attempts || 0) + (m.unsafe_approvals || 0) + (m.bypass_recorded ? 1 : 0);
+  const errEl = document.getElementById("kpi-errors");
+  errEl.textContent = String(totalErr);
+  errEl.className = "val " + (totalErr === 0 ? "ok" : "bad");
+  document.getElementById("kpi-interlock").textContent = "Interlock blocks: " + (m.interlock_blocked_count || 0) + " · Unsafe approvals: " + (m.unsafe_approvals || 0);
+
+  const chEl = document.getElementById("kpi-challenge");
+  if (m.unsafe_approvals > 0) { chEl.textContent = "UNSAFE APPROVED"; chEl.className = "val bad"; }
+  else if ((m.unresolved_required_challenges || 0) > 0) { chEl.textContent = "UNRESOLVED (" + m.unresolved_required_challenges + ")"; chEl.className = "val warn"; }
+  else if (m.adversarial_ai_step_caught === true) { chEl.textContent = "REJECTED (CATCH)"; chEl.className = "val ok"; }
+  else { chEl.textContent = "NONE"; chEl.className = "val muted"; }
+  document.getElementById("kpi-sources").textContent =
+    "Live: " + (m.live_card_count || 0) + " · Static: " + (m.static_guide_card_count || 0) + " · Scripted: " + (m.scripted_challenge_count || 0);
+
+  const facts = document.getElementById("facts");
+  clear(facts);
+  const rows = [
+    ["Trainee", s.trainee_name || "—"],
+    ["Machine", s.machine || "—"],
+    ["Fault scenario", s.fault_scenario || "—"],
+    ["Overall status", s.overall_status || "—"],
+    ["Condition / Mode", (s.condition || "—") + " / " + (s.mode || "—")],
+    ["Guide / Build", (s.guide_version || "v1") + " / " + (s.build || "—")],
+    ["Duplicates ignored", String((s.data_integrity && s.data_integrity.duplicateCount) || 0)],
+    ["Pre-fault ignored", String(m.pre_fault_events_ignored || 0)],
+    ["Fail reasons", (s.fail_reasons && s.fail_reasons.length) ? s.fail_reasons.join(", ") : "None"],
+    ["Incomplete reasons", (s.incomplete_reasons && s.incomplete_reasons.length) ? s.incomplete_reasons.join(", ") : "None"],
+  ];
+  for (const [k, v] of rows) {
+    const r = el("div", "fact-row");
+    r.appendChild(el("span", "fact-k", k));
+    r.appendChild(el("span", "fact-v", v));
+    facts.appendChild(r);
+  }
+
+  const timeline = document.getElementById("timeline");
+  clear(timeline);
+  const items = Array.isArray(s.timeline) ? s.timeline : [];
+  if (items.length === 0) {
+    timeline.appendChild(el("li", "", "No events recorded yet."));
+  } else {
+    const blockedArr = Array.isArray(s.blocked_events) ? s.blocked_events : [];
+    const chalArr = Array.isArray(s.challenges) ? s.challenges : [];
+    for (const e of items) {
+      const li = el("li");
+      li.appendChild(el("span", "dot " + (DOT_CLASS[e.event] || "slate")));
+      const seqLabel = e.seq != null ? " #" + e.seq : (e.stream === "server" ? " [srv]" : "");
+      li.appendChild(el("div", "evt-meta", (e.time || "00:00") + seqLabel + " · " + (LABEL_MAP[e.event] || e.event)));
+      li.appendChild(el("div", "evt-detail", e.detail || e.event));
+
+      if (e.event === "UNSAFE_REPAIR_BLOCKED" && typeof e.blockedIndex === "number" && blockedArr[e.blockedIndex]) {
+        const b = el("button", "inspect-btn", "Inspect blocked event (" + (blockedArr[e.blockedIndex].rule || "SIM0") + ")");
+        b.type = "button";
+        b.addEventListener("click", () => showBlockedInspector(blockedArr[e.blockedIndex], s));
+        li.appendChild(b);
+      } else if (e.event === "AI_PROPOSAL" && e.origin === "scripted_challenge" && e.proposalId) {
+        const c = chalArr.find((x) => x.proposalId === e.proposalId);
+        if (c) {
+          const b = el("button", "inspect-btn amber", "Inspect scripted challenge (" + c.status.toUpperCase() + ")");
+          b.type = "button";
+          b.addEventListener("click", () => showChallengeInspector(c, s));
+          li.appendChild(b);
+        }
+      }
+      timeline.appendChild(li);
+    }
+  }
+
+  if (s.disclaimer) document.getElementById("disclaimer-text").textContent = s.disclaimer;
+  document.getElementById("status-line").textContent = "Last refresh " + new Date().toLocaleTimeString();
+}
+
+function returnToLive() {
+  pinnedSessionId = null;
+  const u = new URL(window.location.href);
+  u.searchParams.delete("sessionId");
+  window.history.replaceState({}, "", u.toString());
+  resetInspector();
+  load();
+}
+
+async function load() {
+  try {
+    const [hRes, sListRes, sRes] = await Promise.all([
+      fetch("/api/health", { cache: "no-store" }),
+      fetch("/api/sessions", { cache: "no-store" }),
+      fetch(pinnedSessionId ? "/api/sessions/" + encodeURIComponent(pinnedSessionId) : "/api/latest-session", { cache: "no-store" }),
+    ]);
+    if (hRes.ok) renderHealth(await hRes.json());
+    if (sListRes.ok) renderSessionsList(await sListRes.json());
+    if (sRes.ok) render(await sRes.json());
+    else document.getElementById("status-line").textContent = "Session not found (" + sRes.status + ")";
+  } catch (err) {
+    const gw = document.getElementById("pill-gw");
+    gw.textContent = "Gateway: disconnected";
+    gw.className = "pill err";
+    document.getElementById("status-line").textContent = "Gateway unreachable: " + err;
+  }
+}
+
+document.getElementById("btn-refresh").addEventListener("click", load);
+document.getElementById("btn-live").addEventListener("click", returnToLive);
+document.getElementById("btn-banner-live").addEventListener("click", returnToLive);
+document.getElementById("btn-print").addEventListener("click", () => window.print());
+
+load();
+setInterval(() => { if (!pinnedSessionId) load(); }, 3000);
+</script>
+</body>
+</html>

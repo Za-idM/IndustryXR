@@ -1,7 +1,7 @@
-Built 09-11-2026 19:43:42
+Built 13-12-2026 23:50:16
 Scene: Assets/TwinSight/Scenes/BulankotronLab.unity
 Selectable components: 364
-Colliders: 359
+Colliders: 360
 Physical interactions: 11
 Model bounds: (4.10, 2.64, 5.68)
 PASS: Quest XR origin, hand pinch bridges, voice capture, lever, grip wheel, combined start/stop, RPM knob, three fault triggers, cable reconnection, jammed-sheet alignment, direct belt reseating, Groq recovery state, drive animation, sheet output and motor audio configured.

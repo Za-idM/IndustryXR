@@ -1,0 +1,10 @@
+root = true
+
+# IndustryXR: suppress Unity analyzer + obsolete-API diagnostics that block
+# the Quest APK build on Unity 6000.6.8f1. These come from transitive XR
+# packages (legacyinputhelpers, core-utils) that use APIs Unity has marked
+# obsolete-as-error. The VR simulation does not depend on any of them.
+[*.cs]
+dotnet_diagnostic.CS0619.severity = none
+dotnet_diagnostic.CS0618.severity = none
+dotnet_diagnostic.CS0612.severity = none

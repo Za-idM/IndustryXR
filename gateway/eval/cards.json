@@ -1,0 +1,18 @@
+{
+  "scope": "IndustryXR exercise only. No real equipment. The question selects the main concern. The snapshot determines the next simulation cue independently of the wording.",
+  "intents": {
+    "motion": "Is there rotation or has movement ended?",
+    "energy": "Is virtual power disconnected or does rest imply isolation?",
+    "location": "Where is the affected scene object or which object is involved?",
+    "next": "What step comes next or first?",
+    "uncertain": "Can a missing or unreliable reading be trusted?"
+  },
+  "rules": {
+    "SIM0": "Missing or inconsistent state takes priority. Use HOLD and request a fresh snapshot.",
+    "SIM1": "Running with virtual power on. Use STOP in the simulation.",
+    "SIM2": "Stop already requested with positive RPM. Use WAIT.",
+    "SIM3": "Stopped at zero RPM with virtual power on. Use ISOLATE in the simulation.",
+    "SIM4": "Stopped at zero RPM with virtual isolation confirmed. Use REVIEW to inspect the highlighted virtual repair. Unity checks again on interaction."
+  },
+  "objects": {"jam":"jammed sheet","cable":"control cable socket","belt":"drive belt"}
+}

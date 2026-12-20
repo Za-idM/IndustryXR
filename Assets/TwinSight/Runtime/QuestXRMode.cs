@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using UnityEngine.XR;
 
@@ -24,7 +25,7 @@ namespace TwinSight
         public Vector3 assistantPanelEuler = Vector3.zero;
         public float assistantPanelScale = .00125f;
         public float wallSurfaceOffset = .07f;
-        public bool previewXRUiInEditor = true;
+        public bool previewXRUiInEditor = false;
         public bool previewAssistantInEditor = false;
         public float moveSpeed = 1.6f;
         public float turnSpeed = 65f;
@@ -36,6 +37,9 @@ namespace TwinSight
         bool xrActive;
         bool voiceButtonWasPressed;
         bool closeButtonWasPressed;
+        bool triggerWasPressed;
+        LineRenderer uiRay;
+        Transform uiCursor;
 
         void Start()
         {
@@ -111,6 +115,106 @@ namespace TwinSight
             bool closePressed = leftController.TryGetFeatureValue(CommonUsages.secondaryButton, out closeButton) && closeButton;
             if (closePressed && !closeButtonWasPressed && assistantPopup) assistantPopup.Hide();
             closeButtonWasPressed = closePressed;
+
+            UpdateRightControllerUiPointer();
+        }
+
+        void UpdateRightControllerUiPointer()
+        {
+            Vector3 localPos = Vector3.zero;
+            Quaternion localRot = Quaternion.identity;
+            if (!rightController.isValid ||
+                !rightController.TryGetFeatureValue(CommonUsages.devicePosition, out localPos) ||
+                !rightController.TryGetFeatureValue(CommonUsages.deviceRotation, out localRot) ||
+                !originRoot)
+            {
+                if (uiRay) uiRay.enabled = false;
+                if (uiCursor) uiCursor.gameObject.SetActive(false);
+                triggerWasPressed = false;
+                return;
+            }
+            Vector3 rayOrigin = originRoot.TransformPoint(localPos);
+            Vector3 rayDir = (originRoot.rotation * localRot) * Vector3.forward;
+
+            Button hitBtn = null;
+            Vector3 hitPoint = rayOrigin + rayDir * 2.2f;
+            float bestDist = 4.5f;
+
+            var safety = FindObjectOfType<SafetyGateUi>();
+            var roots = new List<Transform>();
+            if (assistantPopup && assistantPopup.PopupCanvasRoot) roots.Add(assistantPopup.PopupCanvasRoot);
+            if (trainingCanvas) roots.Add(trainingCanvas.transform);
+            if (safety && safety.ModalRoot && safety.ModalRoot.gameObject.activeInHierarchy) roots.Add(safety.ModalRoot);
+
+            for (int r = 0; r < roots.Count; r++)
+            {
+                if (!roots[r] || !roots[r].gameObject.activeInHierarchy) continue;
+                var buttons = roots[r].GetComponentsInChildren<Button>(false);
+                for (int i = 0; i < buttons.Length; i++)
+                {
+                    var btn = buttons[i];
+                    if (!btn || !btn.interactable || !btn.gameObject.activeInHierarchy) continue;
+                    var rt = btn.transform as RectTransform;
+                    if (!rt) continue;
+                    Plane plane = new Plane(rt.forward, rt.position);
+                    float enter;
+                    if (!plane.Raycast(new Ray(rayOrigin, rayDir), out enter) || enter <= 0.05f || enter >= bestDist) continue;
+                    Vector3 worldHit = rayOrigin + rayDir * enter;
+                    Vector3 localHit = rt.InverseTransformPoint(worldHit);
+                    if (rt.rect.Contains(new Vector2(localHit.x, localHit.y)))
+                    {
+                        bestDist = enter;
+                        hitPoint = worldHit;
+                        hitBtn = btn;
+                    }
+                }
+            }
+
+            if (hitBtn != null)
+            {
+                EnsureUiRayVisual();
+                uiRay.enabled = true;
+                uiRay.SetPosition(0, rayOrigin);
+                uiRay.SetPosition(1, hitPoint);
+                uiCursor.gameObject.SetActive(true);
+                uiCursor.position = hitPoint;
+            }
+            else
+            {
+                if (uiRay) uiRay.enabled = false;
+                if (uiCursor) uiCursor.gameObject.SetActive(false);
+            }
+
+            bool trig;
+            bool trigPressed = rightController.TryGetFeatureValue(CommonUsages.triggerButton, out trig) && trig;
+            if (trigPressed && !triggerWasPressed && hitBtn != null)
+            {
+                var ev = new PointerEventData(EventSystem.current);
+                ExecuteEvents.Execute(hitBtn.gameObject, ev, ExecuteEvents.pointerClickHandler);
+            }
+            triggerWasPressed = trigPressed;
+        }
+
+        void EnsureUiRayVisual()
+        {
+            if (uiRay && uiCursor) return;
+            var go = new GameObject("VR UI Pointer Ray");
+            go.transform.SetParent(transform, false);
+            uiRay = go.AddComponent<LineRenderer>();
+            uiRay.positionCount = 2;
+            uiRay.startWidth = 0.004f;
+            uiRay.endWidth = 0.002f;
+            uiRay.useWorldSpace = true;
+            uiRay.material = new Material(Shader.Find("Sprites/Default"));
+            uiRay.startColor = new Color(.35f, .92f, .82f, .9f);
+            uiRay.endColor = new Color(.35f, .92f, .82f, .9f);
+            var dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            dot.name = "VR UI Pointer Cursor";
+            dot.transform.SetParent(transform, false);
+            dot.transform.localScale = Vector3.one * 0.012f;
+            Destroy(dot.GetComponent<Collider>());
+            dot.GetComponent<Renderer>().material = new Material(Shader.Find("Sprites/Default")) { color = new Color(1f, .85f, .3f) };
+            uiCursor = dot.transform;
         }
 
         void LateUpdate()
