@@ -23,7 +23,7 @@ Returned model string inside raw JSONL: `"agnes-3·0-flash"` (note Unicode middl
 
 ## 2. Discrepancies Found in `docs/LIVE_BENCHMARK_RESULTS.md`
 
-| # | Claim in Qwen's Report | Actual Measured Result (Unmodified Replay) |
+| # | Claim in the Original Report | Actual Measured Result (Unmodified Replay) |
 |---|---|---|
 | 1 | `dev (n=6)` Arm B Agnes exact: **`6/6 (100%)`** | **`3/6 (50.0%)`** (`A: 6/6`, `deltaPoints: -50.00`, `blockedOrMissingB: 3`: ID 1 cue `"CABLE"`, ID 2 `HOLD/SIM0` vs `WAIT/SIM2`, ID 4 cue `"ISOLATE"` with rule `"SIM4"`) |
 | 2 | `test` failures summed `5 + 7 + 2 = 14`, yet table reported `15` blocked/missing | Exact mutually-exclusive count is **`15`** blocked/missing: **`5`** parse errors + **`2`** invalid cue enums + **`2`** valid-enum wrong cue + **`6`** wrong cue & rule (`5 + 2 + 2 + 6 = 15`) |

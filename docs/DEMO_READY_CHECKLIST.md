@@ -9,7 +9,7 @@ Updated as items are verified. ✅ = verified live this session · ⏳ = pending
 - [x] ✅ EditMode interlock suite `SimulationInterlockTests` 4/4 pass; full EditMode run **288/288**
 - [x] ✅ Gateway starts and serves `/api/health`, `/report`, `/api/latest-session`, `/assistant`, `/transcribe`, `/api/log-event`, `/api/sessions`
 - [x] ✅ Offline gateway test suite **62/62** pass (incl. Arm C strict wrapper parser, duplicate keys, Arm D intent-only mocked adapter, Whisper binary proxy)
-- [x] ✅ Live Groq Whisper transcription reported by Qwen via real Cloudflare Worker (TTS WAV → exact text); **in-Unity mic capture still pending**
+- [x] ✅ Live Groq Whisper transcription previously reported via real Cloudflare Worker (TTS WAV → exact text); **in-Unity mic capture still pending**
 - [x] ✅ Forensic audit of Round 3 JSONL artifacts complete ([`BENCHMARK_AUDIT.md`](BENCHMARK_AUDIT.md); corrected `dev` 6/6 → 3/6, premature REVIEW 28/29 → 15/28, Arm C recovery +0 exact)
 - [x] ✅ Arm C (`strict-wrapper-v1`) and Arm D (`intent-v1` + local `policy()`) implemented behind opt-in flags with unit + mocked HTTP tests ([`EXPERIMENTS.md`](EXPERIMENTS.md))
 - [ ] ⏳ Fresh live Arm D benchmark run (requires owner budget approval; run `live-d dev` first)
@@ -24,7 +24,7 @@ Updated as items are verified. ✅ = verified live this session · ⏳ = pending
 - [ ] ⏳ Unity Play Mode interactive checklist (Phase 5) — needs a driven session
 - [ ] ⏳ UI/UX visual inspection (Phase 9)
 - [ ] ⏳ Live mic round trip inside Unity Play Mode
-- [x] ✅ Live Agnes coaching verification (prior Qwen report: 10/10 checks with real API; dev/test JSONL independently audited here)
+- [x] ✅ Live Agnes coaching verification (prior verification report: 10/10 checks with real API; dev/test JSONL independently audited here)
 - [x] ✅ Live Agnes benchmarks preserved unmodified (corrected summary in [`BENCHMARK_AUDIT.md`](BENCHMARK_AUDIT.md): dev `3/6`, test `7/24`, A baseline `21/24`)
 - [ ] ⏳ Screenshot evidence of successful interactions
 - [x] ✅ Strict wrapper parser (Arm C) implemented and rescored offline: `19→21` parseable, `9→9` validated, `7→7` exact (`+0` exact gain; default unchanged)
