@@ -5,6 +5,7 @@ namespace TwinSight
 {
     public sealed class MachineSimulation : MonoBehaviour
     {
+        [System.NonSerialized] public TrainingModeManager training;
         public Transform motorPivot;
         public Transform drivenPulleyPivot;
         public Transform coilPivot;
@@ -100,6 +101,12 @@ namespace TwinSight
             if (!MainPowerOn) { LastAction = "Start rejected: switch the cabinet power lever ON first."; return; }
             float requiredGrip = loadedMaterial ? loadedMaterial.recommendedGripMin : .18f;
             if (GripSetting01 < requiredGrip) { LastAction = "Start rejected: increase loading grip for the installed material."; return; }
+            if (faults && faults.BlocksStart && training && training.Blind)
+            {
+                training.ObserveSymptom();
+                LastAction = "Start requested. The drive did not energize.";
+                return;
+            }
             if (faults && faults.BlocksStart) { LastAction = "Start command received, but the drive did not energize. Diagnose the control circuit."; return; }
             RunRequested = true;
             RefreshStateRevision();

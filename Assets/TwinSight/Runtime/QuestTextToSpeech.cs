@@ -74,7 +74,7 @@ namespace TwinSight
             }));
         }
 #else
-        public void Speak(string text) { Debug.Log("TwinSight TTS: " + text); }
+        public void Speak(string text) { /* Desktop uses captions. */ }
         public void Stop() { }
 #endif
     }

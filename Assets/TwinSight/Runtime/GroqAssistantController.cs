@@ -72,6 +72,7 @@ namespace TwinSight
         string displayedSessionId = "";
         string displayedFaultInstId = "";
         int displayedStateRevision = -1;
+        bool resettingTopic;
         bool displayedHasTurn;
         float highlightExpireAt = -1f;
         const float HighlightTimeoutSeconds = 20f;
@@ -471,7 +472,7 @@ namespace TwinSight
             if (desktopTestInput && desktopTestInput.gameObject.activeInHierarchy)
             {
                 desktopTestInput.text = originalQuestion ?? "";
-                desktopTestInput.ActivateInputField();
+                if (safetyGate) safetyGate.FocusQuestion(); else desktopTestInput.ActivateInputField();
                 SetStatus("AI · REVISE QUESTION (linked to " + priorProposalId + ")");
             }
             else
@@ -484,6 +485,7 @@ namespace TwinSight
         {
             if (!desktopTestInput) return;
             string words = desktopTestInput.text;
+            if (string.IsNullOrWhiteSpace(words)) return;
             desktopTestInput.text = "";
             SubmitWords(words);
         }
@@ -496,7 +498,8 @@ namespace TwinSight
         public void SubmitWords(string words)
         {
             words = (words ?? "").Trim();
-            if (words.Length == 0) return;
+            if (words.Length == 0 || (safetyGate && safetyGate.IsOpen)) return;
+            if (machine && machine.training) machine.training.Question();
             StopSpeech();
             if (transcriptText) transcriptText.text = "YOU\n" + words;
             CancelActiveRequest();
@@ -534,7 +537,7 @@ namespace TwinSight
             bool isXr = UnityEngine.XR.XRSettings.enabled;
             if (desktopTestInput && desktopTestInput.gameObject.activeInHierarchy)
             {
-                desktopTestInput.ActivateInputField();
+                if (safetyGate) safetyGate.FocusQuestion(); else desktopTestInput.ActivateInputField();
                 SetStatus("ASK AGNES — type a question, press V for voice, or tap a shortcut");
             }
             else if (isXr)
@@ -581,8 +584,15 @@ namespace TwinSight
         /// </summary>
         public void ShowLastTarget()
         {
+            if (machine && machine.training && machine.training.LimitGuidance)
+            {
+                SetStatus("Confirm your diagnosis before Show Me.");
+                return;
+            }
             if (!safetyGate) safetyGate = FindObjectOfType<SafetyGateUi>();
-            if (string.IsNullOrEmpty(LastFocusTarget))
+            if (string.IsNullOrEmpty(LastFocusTarget) || !displayedHasTurn ||
+                (machine && displayedStateRevision != machine.StateRevision) ||
+                (safetyGate && (!safetyGate.HasActiveInstructorPanel || safetyGate.IsInstructorStale)))
             {
                 if (safetyGate) safetyGate.SetShowMeInteractable(false);
                 SetStatus("SHOW ME — no validated target for this turn");
@@ -594,7 +604,10 @@ namespace TwinSight
                 if (highlighted)
                 {
                     highlightExpireAt = Time.time + HighlightTimeoutSeconds;
-                    SetStatus("SHOW ME · HIGHLIGHT ONLY (" + safetyGate.ActiveHighlightTargetName + ") — zero API call");
+                    string label = LastFocusTarget == "speed_gauge" ? "RPM meter" :
+                        LastFocusTarget == "power_lever" || LastFocusTarget == "power_indicator" ?
+                        "yellow power lever" : safetyGate.ActiveHighlightTargetName;
+                    SetStatus("Highlighted: " + label);
                 }
                 else
                 {
@@ -626,6 +639,7 @@ namespace TwinSight
 
         public void ResetConversation(bool notifyGateway = true)
         {
+            if (notifyGateway && resettingTopic) return;
             requestGeneration++;
             CancelActiveRequest();
             StopSpeech();
@@ -649,13 +663,20 @@ namespace TwinSight
                 safetyGate.SetShowMeInteractable(false);
                 safetyGate.CloseInstructorPanel();
             }
+            if (transcriptText) transcriptText.text = "Ask a new question or choose a preset.";
+            if (responseText) responseText.text = "";
             if (notifyGateway && !string.IsNullOrEmpty(oldSid))
             {
                 string baseUrl = ResolveGatewayBaseUrl();
                 if (!string.IsNullOrEmpty(baseUrl))
+                {
+                    resettingTopic = true;
+                    SetStatus("Starting a new topic...");
                     StartCoroutine(SendInstructorReset(baseUrl, oldSid, oldFid));
+                    return;
+                }
             }
-            if (notifyGateway) SetStatus("AI · NEW TOPIC — conversation memory cleared");
+            if (notifyGateway) SetStatus("New topic");
         }
 
         public void CancelActiveRequest()
@@ -689,6 +710,7 @@ namespace TwinSight
                 SetResult("AI · TRANSCRIPTION FAILED", "The recording contained no audio.");
                 return;
             }
+            CancelActiveRequest();
             StartCoroutine(RequestTranscription(wavBytes));
         }
 
@@ -699,6 +721,7 @@ namespace TwinSight
 
         public void ShowLocalStaticGuide(string question = "")
         {
+            CancelActiveRequest();
             if (!stateRegistry) stateRegistry = FindObjectOfType<MachineStateRegistry>();
             var snap = stateRegistry ? stateRegistry.GetCoachingSnapshot() : null;
             string cue = "HOLD";
@@ -765,6 +788,7 @@ namespace TwinSight
                 SetResult("AI GATEWAY NOT CONFIGURED", "Set gatewayBaseUrl to your IndustryXR gateway.");
                 yield break;
             }
+            int generation = requestGeneration;
             var form = new List<IMultipartFormSection>
             {
                 new MultipartFormFileSection("file", wavBytes, "quest-question.wav", "audio/wav")
@@ -775,6 +799,7 @@ namespace TwinSight
                 SetStatus("AI · TRANSCRIBING");
                 Debug.Log("[IXR-DIAG][WHISPER] POST " + baseUrl + "/transcribe (wavBytes=" + wavBytes.Length + ")");
                 yield return request.SendWebRequest();
+                if (generation != requestGeneration) yield break;
                 DiagLastTranscribeHttp = request.responseCode;
                 string body = request.downloadHandler != null ? request.downloadHandler.text : "";
                 var parsed = string.IsNullOrWhiteSpace(body) ? null : JsonUtility.FromJson<TranscriptionResponse>(body);
@@ -790,14 +815,21 @@ namespace TwinSight
                 }
                 string words = parsed != null ? (parsed.text ?? "").Trim() : "";
                 DiagLastTranscript = words;
-                Debug.Log("[IXR-DIAG][WHISPER] Recognized transcript: '" + words + "'");
+
                 if (words.Length == 0)
                 {
                     DiagLastError = "Whisper returned empty transcript.";
                     SetResult("AI · TRANSCRIPTION FAILED", "No speech was recognized.");
                     yield break;
                 }
-                SubmitWords(words);
+                if (desktopTestInput && !UnityEngine.XR.XRSettings.enabled)
+                {
+                    if (!desktopTestInput.gameObject.activeInHierarchy) yield break;
+                    desktopTestInput.text = words;
+                    if (safetyGate) safetyGate.FocusQuestion(); else desktopTestInput.ActivateInputField();
+                    SetStatus("Review transcript, then press Enter or ASK");
+                }
+                else SubmitWords(words);
             }
         }
 
@@ -835,11 +867,18 @@ namespace TwinSight
                 req.timeout = 5;
                 req.SetRequestHeader("Content-Type", "application/json");
                 yield return req.SendWebRequest();
+                resettingTopic = false;
+                if (req.result == UnityWebRequest.Result.Success)
+                    SetStatus("New topic ready");
+                else
+                    SetStatus("Could not confirm reset. Previous context may remain.");
             }
         }
 
         IEnumerator RequestV2Instructor(string words, bool checkUnderstanding)
         {
+            // A fast follow-up must not race the gateway's previous-topic reset.
+            while (resettingTopic) yield return null;
             string baseUrl = ResolveGatewayBaseUrl();
             if (string.IsNullOrEmpty(baseUrl))
             {
@@ -916,7 +955,7 @@ namespace TwinSight
               .Append("}}");
 
             byte[] body = Encoding.UTF8.GetBytes(sb.ToString());
-            Debug.Log("[IXR-DIAG][INSTRUCTOR] Dispatching POST " + baseUrl + "/assistant (reqId=" + reqId + ", sid=" + sessionId + ", fid=" + faultInstId + ", rev=" + sentRev + ", motor=" + snap.motorRpm.ToString("F1", CultureInfo.InvariantCulture) + ", driven=" + snap.drivenRpm.ToString("F1", CultureInfo.InvariantCulture) + ", jam=" + snap.jamEngaged + ", q='" + words + "')");
+            Debug.Log("[IXR-DIAG][INSTRUCTOR] Dispatching POST " + baseUrl + "/assistant (reqId=" + reqId + ", sid=" + sessionId + ", fid=" + faultInstId + ", rev=" + sentRev + ", motor=" + snap.motorRpm.ToString("F1", CultureInfo.InvariantCulture) + ", driven=" + snap.drivenRpm.ToString("F1", CultureInfo.InvariantCulture) + ", jam=" + snap.jamEngaged + ")");
             using (var request = new UnityWebRequest(baseUrl + "/assistant", "POST"))
             {
                 activeWebRequest = request;
@@ -945,21 +984,7 @@ namespace TwinSight
                     LastReason = "gateway_unreachable";
                     DiagLastError = "Instructor HTTP " + request.responseCode + ": " + request.error;
                     Debug.LogWarning("[IXR-DIAG][INSTRUCTOR] Request failed: " + DiagLastError);
-                    string fallback = "Agnes is unavailable (" + request.error + "). Showing the local static guide.";
-                    SetResult("UNAVAILABLE · LOCAL GUIDE", fallback);
-                    if (!safetyGate) safetyGate = FindObjectOfType<SafetyGateUi>();
-                    if (safetyGate)
-                    {
-                        string rpmStr = snap.rpmMissing ? "missing" : snap.rpm.ToString("F1", CultureInfo.InvariantCulture) + " RPM";
-                        safetyGate.ShowInstructorTurn(
-                            "UNAVAILABLE · LOCAL GUIDE",
-                            "LOCAL",
-                            "",
-                            fallback,
-                            "",
-                            "Captured " + rpmStr + " · Stop: " + (snap.stopRequested ? "YES" : "NO") + " · Power: " + (snap.isolated ? "ISOLATED" : "ON"),
-                            false);
-                    }
+                    ShowLocalStaticGuide(words);
                     yield break;
                 }
 
@@ -1030,11 +1055,10 @@ namespace TwinSight
                     " | validation=" + LastValidation +
                     " | reason=" + LastReason +
                     " | cue=" + LastDeterministicCue + "/" + LastDeterministicRule +
-                    " | focus=" + (parsed.focus ?? "null") +
-                    " | text='" + displayText + "'");
+                    " | focus=" + (parsed.focus ?? "null"));
                 string motorStr = snap.rpmMissing ? "missing" : snap.motorRpm.ToString("F1", CultureInfo.InvariantCulture) + " RPM";
                 string rollerStr = snap.hasDrivenRpm ? snap.drivenRpm.ToString("F1", CultureInfo.InvariantCulture) + " RPM" : "unknown";
-                string jamTag = snap.fault == "jam" ? (snap.jamEngaged ? " · JAM ENGAGED" : " · JAM ARMED") : "";
+                string jamTag = machine && machine.training && machine.training.Blind ? "" : snap.fault == "jam" ? (snap.jamEngaged ? " · JAM ENGAGED" : " · JAM ARMED") : "";
                 string capturedLine = "Captured Motor " + motorStr + " · Rollers " + rollerStr + jamTag +
                     " · Power " + (snap.isolated ? "ISOLATED" : "ON");
                 string compLine = (parsed.comparison != null && parsed.comparison.hasPrevious && parsed.comparison.hasChanges)
@@ -1045,7 +1069,7 @@ namespace TwinSight
                 if (parsed.origin == "live_agnes" &&
                     (parsed.status == "EXPLAIN" || parsed.status == "CLARIFY" || parsed.status == "CHECK"))
                 {
-                    string priorTopicShown = !string.IsNullOrEmpty(parsed.priorTopic) ? ("About: " + parsed.priorTopic) : "";
+                    string priorTopicShown = checkUnderstanding ? "Check my understanding" : "You: " + words;
                     string badge = parsed.status == "CLARIFY"
                         ? "LIVE AGNES · CLARIFICATION"
                         : parsed.status == "CHECK"
@@ -1061,7 +1085,14 @@ namespace TwinSight
                         " hasActiveInstructorPanel=" + (safetyGate && safetyGate.HasActiveInstructorPanel));
 
                     // Commit displayed ID, highlight, ACK, and TTS ONLY if the UI panel actually displayed!
-                    if (!shown)
+                    if (shown) yield return new WaitForEndOfFrame();
+                    if (myGen != requestGeneration) yield break;
+                    if ((machine && machine.StateRevision != sentRev) || (faults && faults.ActiveFaultId != sentFaultId))
+                    {
+                        if (safetyGate) safetyGate.MarkInstructorStale(ComputeLocalCueChip());
+                        yield break;
+                    }
+                    if (!shown || !safetyGate || !safetyGate.ReplyVisible())
                     {
                         LastValidation = "hidden_not_committed";
                         yield break;
@@ -1118,10 +1149,12 @@ namespace TwinSight
                             ? "UNAVAILABLE · LOCAL GUIDE"
                             : "LOCAL CHECKER · HELD");
                     if (!safetyGate) safetyGate = FindObjectOfType<SafetyGateUi>();
-                    if (safetyGate)
-                        safetyGate.ShowInstructorTurn(badge, cueChip, "", displayText, compLine, capturedLine, false, false);
+                    bool presented = safetyGate && safetyGate.ShowInstructorTurn(badge, cueChip,
+                        checkUnderstanding ? "Check my understanding" : "You: " + words, displayText, compLine, capturedLine, false, false);
                     SetResult(badge + "  [" + cueChip + "]", displayText);
-                    if (speechOutput && myGen == requestGeneration) speechOutput.Speak(displayText);
+                    if (presented) yield return new WaitForEndOfFrame();
+                    if (presented && speechOutput && myGen == requestGeneration && safetyGate && safetyGate.ReplyVisible() &&
+                        (!machine || machine.StateRevision == sentRev)) speechOutput.Speak(displayText);
                 }
             }
         }

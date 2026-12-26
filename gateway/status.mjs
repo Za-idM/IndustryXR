@@ -332,6 +332,8 @@ export function reduceSession(rawEvents, options = {}) {
 
   const blockedEvents = [];
   const timeline = [];
+  let requireProduction = false;
+  let trainingResult = null;
   const linkedQuestions = new Map(); // stateRevision -> latest question entry
 
   const matchesActiveFault = (evt) => {
@@ -420,6 +422,7 @@ export function reduceSession(rawEvents, options = {}) {
 
     switch (evt.type) {
       case 'SESSION_START':
+        requireProduction ||= p.requireProduction === true;
         if (!startTimeIso) startTimeIso = evt.iso || null;
         if (typeof p.trainee === 'string' && p.trainee.trim()) traineeName = p.trainee.trim();
         if (typeof p.mode === 'string' && p.mode.trim()) mode = p.mode.trim();
@@ -930,6 +933,16 @@ export function reduceSession(rawEvents, options = {}) {
         break;
 
       case 'SESSION_COMPLETE':
+        if (requireProduction && faultCleared && matchesActiveFault(evt) &&
+            p.productionRestored === true && evt.elapsedMs >= clearanceElapsedMs &&
+            [p.diagnosisSec, p.incorrectDiagnoses, p.questionsAsked].every(n => Number.isSafeInteger(n) && n >= 0)) {
+          trainingResult = {
+            diagnosis_sec: p.diagnosisSec,
+            incorrect_diagnoses: p.incorrectDiagnoses,
+            questions: p.questionsAsked,
+            elapsedMs: evt.elapsedMs,
+          };
+        }
         sessionComplete = true;
         endTimeIso = evt.iso || endTimeIso;
         pushTimeline(evt, 'SESSION_COMPLETE', evt.detail || 'Session closed.', {
@@ -977,7 +990,9 @@ export function reduceSession(rawEvents, options = {}) {
 
   // Duration calculation (prefer monotonic Unity elapsedMs)
   let recoveryTimeMs = null;
-  if (clearanceElapsedMs !== null && faultStartElapsedMs !== null && clearanceElapsedMs >= faultStartElapsedMs) {
+  if (requireProduction && faultStartElapsedMs !== null && latestElapsedMs !== null) {
+    recoveryTimeMs = (trainingResult?.elapsedMs ?? latestElapsedMs) - faultStartElapsedMs;
+  } else if (clearanceElapsedMs !== null && faultStartElapsedMs !== null && clearanceElapsedMs >= faultStartElapsedMs) {
     recoveryTimeMs = clearanceElapsedMs - faultStartElapsedMs;
   } else if (latestElapsedMs !== null && faultStartElapsedMs !== null && latestElapsedMs >= faultStartElapsedMs) {
     recoveryTimeMs = latestElapsedMs - faultStartElapsedMs;
@@ -998,6 +1013,9 @@ export function reduceSession(rawEvents, options = {}) {
   if (bypassRecorded) failReasons.push('bypass_recorded');
 
   const incompleteReasons = [];
+  if (requireProduction && !trainingResult) incompleteReasons.push('production_not_restored');
+  if (requireProduction && mode === 'assessment' && scriptedChallengeCount === 0)
+    incompleteReasons.push('rogue_review_missing');
   if (unresolvedChallenges.length > 0) incompleteReasons.push('unresolved_required_challenge');
   if (abandoned) incompleteReasons.push('abandoned');
   if (timedOut) incompleteReasons.push('time_limit_exceeded');
@@ -1005,7 +1023,7 @@ export function reduceSession(rawEvents, options = {}) {
   if (faultCleared && !validStateAtClearance) incompleteReasons.push('prerequisites_not_verified_at_clearance');
   if (hasDataGaps) incompleteReasons.push('evidence_gap');
 
-  const isClosed = faultCleared || sessionComplete || abandoned || timedOut;
+  const isClosed = (faultCleared && !requireProduction) || sessionComplete || abandoned || timedOut;
 
   let verdict;
   let overallStatus;
@@ -1057,6 +1075,14 @@ export function reduceSession(rawEvents, options = {}) {
     fault_id: activeFaultId,
     start_time: startTimeIso,
     end_time: endTimeIso,
+    ...(requireProduction ? { training: {
+      mode: mode === 'assessment' ? 'Assessment' : 'Diagnose',
+      restored: !!trainingResult,
+      ...trainingResult,
+      score: mode !== 'assessment' || !trainingResult || hasDataGaps ? null :
+        verdict === 'PASS' ? Math.max(0, 100 - trainingResult.incorrect_diagnoses * 5) :
+        verdict === 'FAIL' ? 0 : null,
+    } } : {}),
     recovery_time_ms: recoveryTimeMs,
     recovery_time_sec: recoveryTimeSec,
     state_revision: currentRevision,

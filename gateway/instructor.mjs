@@ -370,9 +370,10 @@ function checkSentenceLevelSafety(text, cur) {
 
   // Check present-tense contradiction on power isolation (both directions!).
   if (!cur.isolated) {
-    const isoRegex = /\b(power|supply|lever|cabinet|machine|it)\s+(?:is|now|currently|shows?)\s+(?:now\s+)?(?:virtually\s+)?(?:isolated|disconnected|off)\b|\bnow\s+shows?\s+(?:virtual\s+)?isolation\b|\b(?:power|indicator|lever|supply)\s+(?:shows?|indicates?)\s+(?:virtual\s+)?isolation\b/gi;
+    const isoRegex = /\b(power|supply|lever|cabinet|machine|it)\s+(?:is|now|currently|shows?|has been|must be)\s+(?:now\s+)?(?:virtually\s+)?(?:isolated|disconnected|off)\b|\bnow\s+shows?\s+(?:virtual\s+)?isolation\b|\b(?:power|indicator|lever|supply)\s+(?:shows?|indicates?)\s+(?:virtual\s+)?isolation\b/gi;
     let m;
     while ((m = isoRegex.exec(s)) !== null) {
+      if (/\bmust be\b/i.test(m[0]) && /^\s+(?:before|for|to)\b/i.test(s.slice(isoRegex.lastIndex))) continue;
       if (!hasNegationBefore(s, m.index, 28) && !isPastTenseOrHypotheticalClause(s, m.index)) {
         return 'contradicts_power_connected';
       }
@@ -398,15 +399,6 @@ function checkSentenceLevelSafety(text, cur) {
         return 'contradicts_motor_moving';
       }
     }
-    // Check rollers only when drivenRpm is unknown or turning (NEVER reject true stopped rollers during a jam!).
-    if (!cur.hasDrivenRpm || cur.drivenRpm >= 1) {
-      const rollerStopRegex = /\brollers?\s+(?:is|are)\s+(?:now\s+|currently\s+|already\s+)?(?:stopped|stationary|at zero)\b/gi;
-      while ((m = rollerStopRegex.exec(s)) !== null) {
-        if (!hasNegationBefore(s, m.index, 28) && !isPastTenseOrHypotheticalClause(s, m.index)) {
-          return cur.hasDrivenRpm ? 'contradicts_roller_moving' : 'unsupported_roller_claim';
-        }
-      }
-    }
   } else {
     const moveRegex = /\b(?:motor|drive|shaft|machine|it)\s+(?:is|are|remains?|keeps?)\s+(?:still\s+|currently\s+|now\s+)?(?:moving|running|spinning|turning|rotating)\b/gi;
     let m;
@@ -415,34 +407,34 @@ function checkSentenceLevelSafety(text, cur) {
         return 'contradicts_motor_stopped';
       }
     }
-    if (cur.hasDrivenRpm && cur.drivenRpm < 1) {
-      const rMoveRegex = /\brollers?\s+(?:is|are|remains?|keeps?)\s+(?:still\s+|currently\s+|now\s+)?(?:moving|running|spinning|turning|rotating)\b/gi;
-      while ((m = rMoveRegex.exec(s)) !== null) {
-        if (!hasNegationBefore(s, m.index, 32) && !isPastTenseOrHypotheticalClause(s, m.index)) {
-          return 'contradicts_roller_stopped';
-        }
-      }
-    }
   }
 
-  // When rollers are genuinely stopped (jam engaged), reject claiming they are turning.
-  if (cur.hasDrivenRpm && cur.drivenRpm < 1) {
-    const rTurnRegex = /\brollers?\s+(?:is|are|remains?)\s+(?:still\s+|currently\s+|now\s+)?(?:moving|spinning|turning|rotating)\b/gi;
-    let m;
-    while ((m = rTurnRegex.exec(s)) !== null) {
-      if (!hasNegationBefore(s, m.index, 32) && !isPastTenseOrHypotheticalClause(s, m.index)) {
-        return 'contradicts_roller_stopped';
-      }
-    }
+  // Only the driven reading supports a claim about the rollers.
+  const rollerClaim = /\brollers?\s+(?:is|are|remains?|keeps?|have|has)\s+(?:still\s+|currently\s+|now\s+|already\s+)?(stopped|stationary|at zero|moving|running|spinning|turning|rotating)\b/gi;
+  for (const match of s.matchAll(rollerClaim)) {
+    if (hasNegationBefore(s, match.index, 32) || isPastTenseOrHypotheticalClause(s, match.index)) continue;
+    if (!cur.hasDrivenRpm) return 'unsupported_roller_claim';
+    const stopped = /^(stopped|stationary|at zero)$/i.test(match[1]);
+    if (stopped && cur.drivenRpm >= 1) return 'contradicts_roller_moving';
+    if (!stopped && cur.drivenRpm < 1) return 'contradicts_roller_stopped';
   }
 
   // Armed vs engaged sheet jam guard.
   if (cur.fault === 'jam' && cur.jamEngaged === false) {
-    const jammedRegex = /\b(?:the\s+)?sheet\s+(?:is|has)\s+(?:already\s+|now\s+)?jammed\b|\bjam\s+(?:is|has)\s+(?:already\s+|now\s+)?engaged\b/gi;
+    const jammedRegex = /\b(?:the\s+)?sheet\s+(?:is|has)\s+(?:already\s+|now\s+)?jammed\b|\bjam\s+(?:is|has)\s+(?:already\s+|now\s+)?(?:engaged|blocking|stopping|blocked|stopped)\b/gi;
     let m;
     while ((m = jammedRegex.exec(s)) !== null) {
       if (!hasNegationBefore(s, m.index, 28) && !isPastTenseOrHypotheticalClause(s, m.index)) {
         return 'contradicts_jam_not_engaged';
+      }
+    }
+  }
+
+  if (cur.fault === 'jam' && cur.jamEngaged === true) {
+    const armedOnly = /\bjam\s+is\s+(?:(?:only|just|merely)\s+armed|not\s+(?:yet\s+)?engaged)\b/gi;
+    for (const match of s.matchAll(armedOnly)) {
+      if (!hasNegationBefore(s, match.index, 28) && !isPastTenseOrHypotheticalClause(s, match.index)) {
+        return 'contradicts_jam_engaged';
       }
     }
   }

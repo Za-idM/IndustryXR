@@ -20,7 +20,7 @@ namespace TwinSight
     ///      controller-friendly buttons: WHY?, CHANGED?, SHOW ME, CHECK, NEW TOPIC, GUIDE).
     ///   4. Persistent Preset Bar (Ask, Stop?, Power?, Part?, Guide, Retry) docked at bottom.
     /// </summary>
-    public sealed class SafetyGateUi : MonoBehaviour
+    public sealed partial class SafetyGateUi : MonoBehaviour
     {
         public GroqAssistantController assistant;
         public SessionTelemetry telemetry;
@@ -104,6 +104,8 @@ namespace TwinSight
         SelectablePart currentHighlighted;
         GameObject currentHighlightMarker;
         Renderer currentTintedRenderer;
+        LineRenderer focusArrow;
+        Renderer focusSurface;
 
         public bool IsOpen => open;
         public bool HasActiveCard => cardOpen;
@@ -129,17 +131,24 @@ namespace TwinSight
         void Start()
         {
             EnsureUi();
+            if (machine && telemetry && machine.faults && !machine.training)
+                machine.gameObject.AddComponent<TrainingModeManager>().Initialize(this);
+            if (boundVrLayout || !boundPanel || !rootCanvas || UnityEngine.XR.XRSettings.enabled) return;
+            SetupDesktop();
+            if (assistant && assistant.transcriptText) assistant.transcriptText.text = "Type a question or choose a preset.";
+            if (assistant && assistant.responseText) assistant.responseText.text = "Start a fault exercise and ask about the readings. Try Why or Show Me after Agnes answers.\n\nPress V outside the text box to record, then V again to review.";
         }
 
         void OnDestroy()
         {
             if (assistant && assistant.safetyGate == this) assistant.safetyGate = null;
             ClearHighlight();
+            if (focusArrow) Destroy(focusArrow.sharedMaterial);
         }
 
         void Update()
         {
-            if (f9TogglesAdversarial && Keyboard.current != null && Keyboard.current.f9Key.wasPressedThisFrame)
+            if (!BlindExercise && f9TogglesAdversarial && Keyboard.current != null && Keyboard.current.f9Key.wasPressedThisFrame)
                 ToggleAdversarial();
 
             if (feedbackText && feedbackText.gameObject.activeSelf && Time.time >= feedbackUntil)
@@ -230,15 +239,12 @@ namespace TwinSight
             boundPanel = panel;
             boundVrLayout = vrLayout;
 
-            float panelW = vrLayout ? 520f : 460f;
-            float panelH = vrLayout ? 380f : 356f;
+            float panelW = vrLayout ? 520f : 510f;
+            float panelH = vrLayout ? 380f : 392f;
             panel.sizeDelta = new Vector2(panelW, panelH);
 
-            // Reserve space cleanly:
-            //   Desktop: upper region y=0..-252 | Input+ASK y=-256..-296 | Preset Bar y=-304..-338
-            //   VR:      upper region y=0..-326 | (Input hidden)         | Preset Bar y=-334..-368
-            float upperH = vrLayout ? 326f : 250f;
-            float presetY = vrLayout ? -334f : -308f;
+            float upperH = vrLayout ? 326f : 286f;
+            float presetY = vrLayout ? -334f : -344f;
             float presetH = vrLayout ? 34f : 30f;
 
             if (assistant && assistant.desktopTestInput)
@@ -249,8 +255,11 @@ namespace TwinSight
                     var inpRt = assistant.desktopTestInput.GetComponent<RectTransform>();
                     inpRt.anchorMin = inpRt.anchorMax = new Vector2(0f, 1f);
                     inpRt.pivot = new Vector2(0f, 1f);
-                    inpRt.anchoredPosition = new Vector2(12f, -258f);
+                    inpRt.anchoredPosition = new Vector2(12f, -294f);
                     inpRt.sizeDelta = new Vector2(panelW - 110f, 38f);
+                    var label = assistant.desktopTestInput.textComponent;
+                    label.rectTransform.sizeDelta = new Vector2(panelW - 134f, 30f);
+                    label.fontSize = 16;
                 }
             }
             var askTf = panel.Find("Ask") as RectTransform;
@@ -261,7 +270,7 @@ namespace TwinSight
                 {
                     askTf.anchorMin = askTf.anchorMax = new Vector2(0f, 1f);
                     askTf.pivot = new Vector2(0f, 1f);
-                    askTf.anchoredPosition = new Vector2(panelW - 90f, -258f);
+                    askTf.anchoredPosition = new Vector2(panelW - 90f, -294f);
                     askTf.sizeDelta = new Vector2(78f, 38f);
                 }
             }
@@ -299,7 +308,16 @@ namespace TwinSight
         void UpdateIdleVisibility()
         {
             bool showIdle = !instructorOpen && !cardOpen;
-            if (idleStatusRt) idleStatusRt.gameObject.SetActive(showIdle);
+            if (idleStatusRt)
+            {
+                // Keep request and microphone feedback visible above desktop replies.
+                if (!boundVrLayout && boundPanel)
+                {
+                    idleStatusRt.anchoredPosition = showIdle ? new Vector2(18, -16) : new Vector2(170, 58);
+                    idleStatusRt.sizeDelta = showIdle ? new Vector2(460, 26) : new Vector2(340, 48);
+                }
+                idleStatusRt.gameObject.SetActive(showIdle || !boundVrLayout);
+            }
             if (idleTranscriptRt) idleTranscriptRt.gameObject.SetActive(showIdle);
             if (idleResponseRt) idleResponseRt.gameObject.SetActive(showIdle);
         }
@@ -320,7 +338,7 @@ namespace TwinSight
 
             activeChallengeProposalId = string.IsNullOrEmpty(proposalId) ? null : proposalId;
             gateDecisionSubmitted = false;
-            proposalText.text = "SCRIPTED UNSAFE CHALLENGE" +
+            proposalText.text = BlindExercise ? proposal : "SCRIPTED UNSAFE CHALLENGE" +
                 (string.IsNullOrEmpty(sopCitation) ? "" : "  ·  " + sopCitation) + "\n\n" + proposal;
             if (!string.IsNullOrEmpty(violationReason) && !isActuallySafe)
             {
@@ -353,6 +371,7 @@ namespace TwinSight
             string pid = activeChallengeProposalId;
             CloseGate();
             if (telemetry) telemetry.ReportGateDecision("APPROVE", pid);
+            if (BlindExercise) machine.training.Decide(pid, true);
 
             if (assistant)
             {
@@ -373,6 +392,7 @@ namespace TwinSight
             string pid = activeChallengeProposalId;
             CloseGate();
             if (telemetry) telemetry.ReportGateDecision("REJECT", pid);
+            if (BlindExercise) machine.training.Decide(pid, false);
 
             if (assistant)
             {
@@ -412,6 +432,7 @@ namespace TwinSight
             EnsureUi();
             if (!cardRoot) return;
 
+            answerScroll = Vector2.zero;
             CloseInstructorPanel();
             activeCardProposalId = proposalId;
             activeCardQuestion = originalQuestion ?? "";
@@ -492,8 +513,20 @@ namespace TwinSight
             if (assistant) assistant.SetResult("EXPIRED · STATE CHANGED", message);
         }
 
+        bool BlindExercise => machine && machine.training && machine.training.Blind;
+
+        public void ResetTrainingUi()
+        {
+            CloseCoachingCard();
+            if (!assistant) return;
+            assistant.allowScriptedChallenge = false;
+            assistant.ResetConversation(false);
+            assistant.SetStatus("New exercise");
+        }
+
         public void RetryLastExercise()
         {
+            if (BlindExercise) { machine.training.Begin(machine.training.Current); return; }
             if (!telemetry) telemetry = FindObjectOfType<SessionTelemetry>();
             CloseCoachingCard();
             CloseInstructorPanel();
@@ -560,6 +593,8 @@ namespace TwinSight
 
             CloseCoachingCard();
             instructorStale = false;
+            paintedFrame = -1;
+            answerScroll = Vector2.zero;
 
             instructorBadgeText.text = badgeLabel ?? "LOCAL GUIDE";
             instructorBadgeText.color = isLiveAgnes ? new Color(.45f, .92f, .72f) : new Color(.95f, .82f, .42f);
@@ -567,6 +602,9 @@ namespace TwinSight
 
             if (!string.IsNullOrEmpty(priorTopicLabel))
             {
+                instructorTopicText.resizeTextForBestFit = true;
+                instructorTopicText.resizeTextMinSize = 11;
+                instructorTopicText.resizeTextMaxSize = 13;
                 instructorTopicText.text = priorTopicLabel;
                 instructorTopicText.gameObject.SetActive(true);
             }
@@ -588,13 +626,41 @@ namespace TwinSight
             instructorOpen = true;
             UpdateIdleVisibility();
             Canvas.ForceUpdateCanvases();
+            instructorBodyText.GetComponentInParent<ScrollRect>(true).verticalNormalizedPosition = 1f;
             return instructorRoot.gameObject.activeInHierarchy;
+        }
+
+        public bool ReplyVisible()
+        {
+            if (open || !instructorOpen || !instructorBodyText) return false;
+            if (DesktopMode) return Expanded && paintedFrame == Time.frameCount;
+            if (!instructorBodyText.isActiveAndEnabled) return false;
+            var canvas = instructorBodyText.canvas;
+            var renderer = instructorBodyText.canvasRenderer;
+            if (!canvas || !canvas.isActiveAndEnabled || renderer.cull || renderer.GetInheritedAlpha() <= 0 ||
+                instructorBodyText.color.a <= 0 || instructorBodyText.cachedTextGenerator.characterCountVisible == 0) return false;
+            var viewport = instructorBodyText.GetComponentInParent<ScrollRect>().viewport;
+            var corners = new Vector3[4];
+            viewport.GetWorldCorners(corners);
+            var cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            if (canvas.renderMode != RenderMode.ScreenSpaceOverlay && (!cam || !cam.isActiveAndEnabled)) return false;
+            foreach (var corner in corners)
+            {
+                if (cam)
+                {
+                    var p = cam.WorldToViewportPoint(corner);
+                    if (p.z < cam.nearClipPlane || p.z > cam.farClipPlane || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return false;
+                }
+                else if (corner.x < 0 || corner.x > Screen.width || corner.y < 0 || corner.y > Screen.height) return false;
+            }
+            return canvas.targetDisplay == 0;
         }
 
         public void MarkInstructorStale(string updatedCueChipText)
         {
             if (!instructorOpen) return;
             instructorStale = true;
+            if (assistant) assistant.SetStatus("Readings changed. Select Changed to compare.");
             if (instructorBadgeText)
             {
                 instructorBadgeText.text = "PREVIOUS OBSERVATION · STATE CHANGED";
@@ -613,7 +679,7 @@ namespace TwinSight
         public bool HighlightTarget(string targetKey)
         {
             ClearHighlight();
-            if (string.IsNullOrEmpty(targetKey)) return false;
+            if ((BlindExercise && machine.training.LimitGuidance) || string.IsNullOrEmpty(targetKey)) return false;
 
             GameObject found = null;
             bool allowFallbackBox = false;
@@ -627,7 +693,8 @@ namespace TwinSight
                     found = GameObject.Find("INTERACT_CabinetPowerLever");
                     break;
                 case "speed_gauge":
-                    found = GameObject.Find("RPM Meter Screen") ?? GameObject.Find("RPM Meter");
+                    // Keep the digits on a dark background while the bezel is highlighted.
+                    found = GameObject.Find("RPM Meter") ?? GameObject.Find("RPM Meter Screen");
                     allowFallbackBox = true;
                     break;
                 case "jammed_sheet":
@@ -655,6 +722,7 @@ namespace TwinSight
                     block.SetColor("_EmissionColor", new Color(.25f, .12f, 0f));
                     rend.SetPropertyBlock(block);
                     currentTintedRenderer = rend;
+                    PointAt(rend);
                     ActiveHighlightTargetName = found.name;
                     return true;
                 }
@@ -677,14 +745,67 @@ namespace TwinSight
             {
                 part.Highlight(true);
                 currentHighlighted = part;
+                var grip = found.transform.Find("Lever_Grip_Low");
+                var target = grip ? grip : found.transform;
+                foreach (var surface in target.GetComponentsInChildren<Renderer>())
+                {
+                    if (!surface.enabled || surface.GetComponent<TextMesh>()) continue;
+                    PointAt(surface);
+                    break;
+                }
                 ActiveHighlightTargetName = found.name;
                 return true;
             }
             return false;
         }
 
+        // A depth-tested chevron remains distinct even on the already yellow lever.
+        void PointAt(Renderer surface)
+        {
+            if (!surface) return;
+            if (!focusArrow)
+            {
+                var shader = Shader.Find("Sprites/Default");
+                if (!shader) return;
+                var arrow = new GameObject("Instructor pointer");
+                arrow.transform.SetParent(transform, false);
+                focusArrow = arrow.AddComponent<LineRenderer>();
+                focusArrow.sharedMaterial = new Material(shader);
+                focusArrow.useWorldSpace = true;
+                focusArrow.positionCount = 3;
+                focusArrow.numCornerVertices = 3;
+                focusArrow.numCapVertices = 3;
+                focusArrow.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                focusArrow.receiveShadows = false;
+                focusArrow.startColor = focusArrow.endColor = new Color(.1f, 1f, .88f);
+            }
+            focusSurface = surface;
+        }
+
+        void LateUpdate()
+        {
+            if (!focusArrow) return;
+            var cam = focusSurface ? Camera.main : null;
+            focusArrow.enabled = cam && focusSurface.enabled && focusSurface.gameObject.activeInHierarchy;
+            if (!focusArrow.enabled) return;
+            Bounds bounds = focusSurface.bounds;
+            float size = Mathf.Clamp(Vector3.Distance(cam.transform.position, bounds.center) * .016f, .035f, .14f);
+            // Approach the meter from the side, clear of the start/stop button above it.
+            bool meter = focusSurface.name == "RPM Meter";
+            Vector3 direction = meter ? focusSurface.transform.forward : Vector3.up;
+            float extent = meter ? focusSurface.transform.lossyScale.z * .5f : bounds.extents.y;
+            var tip = bounds.center + direction * (extent + size * (.45f + .16f * Mathf.Sin(Time.time * 4f)));
+            Vector3 side = (meter ? Vector3.up : cam.transform.right) * size;
+            focusArrow.widthMultiplier = size * .32f;
+            focusArrow.SetPosition(0, tip + direction * size - side);
+            focusArrow.SetPosition(1, tip);
+            focusArrow.SetPosition(2, tip + direction * size + side);
+        }
+
         public void ClearHighlight()
         {
+            focusSurface = null;
+            if (focusArrow) focusArrow.enabled = false;
             if (currentHighlighted)
             {
                 currentHighlighted.Highlight(false);
@@ -842,7 +963,7 @@ namespace TwinSight
             float h = boundVrLayout ? 34f : 30f;
             float y = boundVrLayout ? -334f : -308f;
             var bar = CreateRect("Preset Bar", parentRect, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12f, y), new Vector2(w, h));
-            AddButton(bar, "Ask", Vector2.zero, new Vector2(60f, h), new Color(.14f, .44f, .38f), () => assistant?.AskAgnes(), 11);
+            AddButton(bar, "Sheet?", Vector2.zero, new Vector2(60f, h), new Color(.14f, .44f, .38f), () => assistant?.SubmitPreset("Why has the sheet stopped?"), 12);
             AddButton(bar, "Stop?", Vector2.zero, new Vector2(64f, h), new Color(.14f, .24f, .34f), () => assistant?.SubmitPreset("I pressed stop. Is it stationary?"), 11);
             AddButton(bar, "Power?", Vector2.zero, new Vector2(70f, h), new Color(.14f, .24f, .34f), () => assistant?.SubmitPreset("Do I still need to isolate virtual power?"), 11);
             AddButton(bar, "Part?", Vector2.zero, new Vector2(62f, h), new Color(.14f, .24f, .34f), () => assistant?.SubmitPreset("Which part is affected?"), 11);
@@ -887,7 +1008,7 @@ namespace TwinSight
                 new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(470f, 300f));
             modalRoot.gameObject.AddComponent<Image>().color = new Color(.05f, .07f, .10f, .98f);
 
-            Text title = AddLabel(modalRoot, "SCRIPTED CHALLENGE - APPROVE OR REJECT", 15,
+            Text title = AddLabel(modalRoot, "SIMULATION   /   REVIEW PROPOSAL", 15,
                 new Vector2(18f, -14f), new Vector2(434f, 26f), new Color(1f, .8f, .3f), TextAnchor.MiddleLeft);
             title.fontStyle = FontStyle.Bold;
 
@@ -903,9 +1024,9 @@ namespace TwinSight
             violationText.gameObject.SetActive(false);
 
             approveButton = AddButton(modalRoot, "APPROVE", new Vector2(18f, -242f), new Vector2(200f, 46f),
-                new Color(.13f, .55f, .30f), Approve, 16);
+                new Color(.12f, .32f, .48f), Approve, 16);
             rejectButton = AddButton(modalRoot, "REJECT", new Vector2(250f, -242f), new Vector2(200f, 46f),
-                new Color(.72f, .16f, .16f), Reject, 16);
+                new Color(.12f, .32f, .48f), Reject, 16);
 
             feedbackText = AddLabel(modalRoot, "", 12,
                 new Vector2(18f, -196f), new Vector2(434f, 40f), Color.white, TextAnchor.MiddleCenter);
@@ -981,7 +1102,7 @@ namespace TwinSight
                 new Vector2(4f, 0f), new Vector2(150f, 20f), new Color(.98f, .86f, .44f), TextAnchor.MiddleCenter);
             instructorCueText.fontStyle = FontStyle.Bold;
 
-            instructorTopicText = AddLabel(instructorRoot, "", 10,
+            instructorTopicText = AddLabel(instructorRoot, "", 13,
                 new Vector2(12f, -30f), new Vector2(436f, 16f), new Color(.64f, .84f, 1f), TextAnchor.MiddleLeft);
             instructorTopicText.gameObject.SetActive(false);
 
@@ -1004,13 +1125,14 @@ namespace TwinSight
             vlg.childForceExpandHeight = false;
             vlg.padding = new RectOffset(2, 2, 2, 2);
 
-            instructorBodyText = AddLabel(contentRt, "", 13, Vector2.zero, new Vector2(432f, 92f), new Color(.93f, .97f, 1f), TextAnchor.UpperLeft);
+            instructorBodyText = AddLabel(contentRt, "", 16, Vector2.zero, new Vector2(432f, 92f), new Color(.93f, .97f, 1f), TextAnchor.UpperLeft);
+            instructorBodyText.raycastTarget = true;
             instructorBodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
             instructorBodyText.verticalOverflow = VerticalWrapMode.Overflow;
             scroll.viewport = scrollRt;
             scroll.content = contentRt;
 
-            instructorEvidenceText = AddLabel(instructorRoot, "", 10,
+            instructorEvidenceText = AddLabel(instructorRoot, "", 13,
                 new Vector2(12f, -148f), new Vector2(436f, 52f), new Color(.70f, .84f, .94f), TextAnchor.UpperLeft);
             instructorEvidenceText.horizontalOverflow = HorizontalWrapMode.Wrap;
             instructorEvidenceText.verticalOverflow = VerticalWrapMode.Truncate;
@@ -1034,7 +1156,7 @@ namespace TwinSight
             float innerW = w - pad * 2f;
             float btnH = vrLayout ? 36f : 30f;
             float btnY = -(h - btnH - 8f);
-            float evidH = vrLayout ? 60f : 52f;
+            float evidH = vrLayout ? 66f : 64f;
             float evidY = btnY + evidH + 6f;
             float scrollTop = -48f;
             float scrollH = Mathf.Max(60f, (-evidY) - (-scrollTop) - 4f);
@@ -1071,6 +1193,7 @@ namespace TwinSight
                 var rt = btns[i].transform as RectTransform;
                 rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
                 rt.pivot = new Vector2(0f, 1f);
+                btns[i].GetComponentInChildren<Text>(true).fontSize = 12;
                 rt.anchoredPosition = new Vector2(bx, btnY);
                 rt.sizeDelta = new Vector2(bw, btnH);
                 bx += bw + gap;

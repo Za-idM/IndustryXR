@@ -51,6 +51,7 @@
     <div class="banner warning hidden" id="banner-legacy"></div>
     <div class="banner error hidden" id="banner-gaps"></div>
 
+    <div id="training-result" class="banner hidden"></div>
     <section class="kpi-grid">
       <div class="kpi">
         <div class="label">Recovery Time</div>
@@ -286,6 +287,16 @@ function renderSessionsList(data) {
 
 function render(s) {
   lastRenderedSession = s;
+  const training = s.training;
+  const result = document.getElementById("training-result");
+  result.classList.toggle("hidden", !training);
+  if (training) {
+    result.textContent = training.mode + "  /  " + (training.restored
+      ? "Production restored  ·  Diagnosis " + training.diagnosis_sec + "s  ·  Incorrect diagnoses " +
+        training.incorrect_diagnoses + "  ·  Questions " + training.questions +
+        (training.score == null ? "" : "  ·  Score " + training.score + "/100")
+      : "Production restoration unconfirmed");
+  }
   const verdict = String(s.verdict || "IN_PROGRESS").toUpperCase();
   const badge = document.getElementById("badge");
   badge.textContent = verdict === "IN_PROGRESS" ? "IN PROGRESS" : verdict;

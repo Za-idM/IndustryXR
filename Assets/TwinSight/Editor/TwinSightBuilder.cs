@@ -377,8 +377,8 @@ namespace TwinSight.Editor
                 cam.nearClipPlane = .05f;
                 cam.farClipPlane = 80;
                 cam.fieldOfView = 40;
-                Light("Key Light", new Vector3(45, -40, 0), 1.2f);
-                Light("Fill Light", new Vector3(30, 140, 0), .65f);
+                Light("Key Light", new Vector3(45, -40, 0), 1.2f, new Color(1f, .96f, .90f), true);
+                Light("Fill Light", new Vector3(30, 140, 0), .65f, new Color(.78f, .88f, 1f), false);
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
                 RenderSettings.ambientLight = new Color(.55f, .6f, .67f);
 
@@ -566,7 +566,7 @@ namespace TwinSight.Editor
             go.name = "Fault " + faultNumber;
             go.transform.SetParent(parent, true);
             go.transform.position = worldPosition;
-            go.transform.rotation = Quaternion.Euler(0, 0, 90);
+            go.transform.rotation = Quaternion.Euler(0, 180, 90);
             go.transform.localScale = new Vector3(.065f, .052f, .065f);
             go.GetComponent<Renderer>().sharedMaterial = Material("FaultButton" + faultNumber, new Color(.82f, .58f, .08f), .25f);
             var button = go.AddComponent<FaultTriggerButton>();
@@ -705,12 +705,16 @@ namespace TwinSight.Editor
             EditorUtility.SetDirty(profile);
             return profile;
         }
-        static void Light(string name, Vector3 rotation, float power)
+        static void Light(string name, Vector3 rotation, float power, Color color, bool castShadows)
         {
             var go = new GameObject(name, typeof(UnityEngine.Light));
             go.transform.eulerAngles = rotation;
             var light = go.GetComponent<UnityEngine.Light>();
-            light.type = LightType.Directional; light.intensity = power; light.shadows = LightShadows.Soft;
+            light.type = LightType.Directional;
+            light.intensity = power;
+            light.color = color;
+            light.shadows = castShadows ? LightShadows.Soft : LightShadows.None;
+            light.shadowStrength = .72f;
         }
 
         static RectTransform Rect(string name, Transform parent, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)

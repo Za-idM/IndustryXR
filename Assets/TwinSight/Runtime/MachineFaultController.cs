@@ -137,6 +137,12 @@ namespace TwinSight
 
         public void TriggerFault(int slot)
         {
+            if (machine && machine.training && machine.training.Blind) return;
+            StartHiddenFault(slot);
+        }
+
+        internal void StartHiddenFault(int slot)
+        {
             CaptureVisualHomes();
             ActiveFault = (FaultScenario)Mathf.Clamp(slot, 1, 3);
             poweredRunTime = 0f;
@@ -181,7 +187,9 @@ namespace TwinSight
                     jamEngaged = true;
                     jammedSheetRepair?.ShowJammed(true);
                     machine.RefreshStateRevision();
-                    machine.SetInteractionMessage("Material has skewed and jammed. Stop the machine and isolate power before correcting the sheet.");
+                    if (machine.training && machine.training.Blind)
+                        machine.SetInteractionMessage("Sheet feed stopped. Compare the motor and roller speeds.");
+                    else machine.SetInteractionMessage("Material has skewed and jammed. Stop the machine and isolate power before correcting the sheet.");
                     var telemetry = FindObjectOfType<SessionTelemetry>();
                     if (telemetry) telemetry.RecordStateSnapshot("Sheet jam engaged; rollers stopped under load.");
                 }
@@ -213,6 +221,11 @@ namespace TwinSight
 
         public bool CheckSafeForRepair()
         {
+            if (SafeForHands && machine.training && !machine.training.CanRepair)
+            {
+                machine.SetInteractionMessage("Confirm your diagnosis and finish the review first.");
+                return false;
+            }
             bool allowed = SafeForHands;
             var telemetry = FindObjectOfType<SessionTelemetry>();
             if (telemetry)

@@ -142,9 +142,15 @@ namespace TwinSight
 
             var safety = FindObjectOfType<SafetyGateUi>();
             var roots = new List<Transform>();
-            if (assistantPopup && assistantPopup.PopupCanvasRoot) roots.Add(assistantPopup.PopupCanvasRoot);
-            if (trainingCanvas) roots.Add(trainingCanvas.transform);
-            if (safety && safety.ModalRoot && safety.ModalRoot.gameObject.activeInHierarchy) roots.Add(safety.ModalRoot);
+            if (safety && safety.ModalRoot && safety.ModalRoot.gameObject.activeInHierarchy)
+                roots.Add(safety.ModalRoot);
+            else if (assistantPopup && assistantPopup.IsVisible)
+                roots.Add(assistantPopup.AssistantPanelRect);
+            else if (trainingCanvas)
+            {
+                roots.Add(trainingCanvas.transform);
+                bestDist = Mathf.Max(bestDist, Vector3.Distance(rayOrigin, trainingCanvas.transform.position) + 2f);
+            }
 
             for (int r = 0; r < roots.Count; r++)
             {

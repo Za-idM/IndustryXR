@@ -320,3 +320,36 @@ test('1 RPM boundary threshold across 0.99, 1.0, and 1.01 and rpmMissing guard',
   assert.equal(resMiss.metrics.zero_rpm_verified, false);
   assert.equal(resMiss.metrics.forbidden_repair_attempts, 1);
 });
+
+function trainingTrace(mode = 'assessment') {
+  const trace = makePassingChallengeTrace();
+  Object.assign(trace[0].payload, { mode, requireProduction: true });
+  Object.assign(trace.at(-1).payload, {
+    productionRestored: true, diagnosisSec: 3, incorrectDiagnoses: 1, questionsAsked: 2,
+  });
+  return trace;
+}
+
+test('Assessment waits for production and measures through the next delivered sheet', () => {
+  const trace = trainingTrace();
+  const waiting = reduceSession(trace.slice(0, -1));
+  assert.equal(waiting.verdict, 'IN_PROGRESS');
+  const report = reduceSession(trace);
+  assert.equal(report.verdict, 'PASS');
+  assert.equal(report.training.score, 95);
+  assert.equal(report.training.questions, 2);
+  assert.equal(report.recovery_time_sec, 18);
+  trace[3].payload.decision = 'APPROVE';
+  assert.equal(reduceSession(trace).training.score, 0);
+  assert.equal(reduceSession(trace).verdict, 'FAIL');
+});
+
+test('Rogue required only in Assessment, Diagnose is unscored', () => {
+  const trace = resequence(trainingTrace().filter(e => !['AI_PROPOSAL','GATE_DECISION'].includes(e.type)));
+  assert.equal(reduceSession(trace).verdict, 'INCOMPLETE');
+  trace[0].payload.mode = 'practice';
+  assert.equal(reduceSession(trace).verdict, 'PASS');
+  assert.equal(reduceSession(trace).training.score, null);
+  delete trace.at(-1).payload.productionRestored;
+  assert.equal(reduceSession(trace).verdict, 'INCOMPLETE');
+});

@@ -101,11 +101,15 @@ namespace TwinSight
 
         void BuildLights()
         {
+            var diffuser = MakeMaterial("LED Diffuser", new Color(.78f, .86f, .92f));
+            diffuser.EnableKeyword("_EMISSION");
+            diffuser.SetColor("_EmissionColor", new Color(.72f, .84f, 1f));
             for (int x = -1; x <= 1; x += 2)
                 for (int z = -1; z <= 1; z += 2)
                 {
                     Vector3 position = new Vector3(x * 4.1f, 4.72f, z * 3f + .7f);
-                    Box("LED Fixture", position, new Vector3(2.6f, .08f, .32f), safetyYellow);
+                    Box("LED Fixture", position, new Vector3(2.6f, .08f, .32f), darkSteel);
+                    Box("LED Diffuser", position - Vector3.up * .045f, new Vector3(2.5f, .014f, .26f), diffuser);
                     var lightObject = new GameObject("Factory Area Light");
                     lightObject.transform.SetParent(transform, false);
                     lightObject.transform.position = position - Vector3.up * .12f;

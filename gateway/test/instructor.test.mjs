@@ -122,6 +122,7 @@ test('unit: validateInstructorOutput enforces strict schema, focus allowlist, fa
   const diff = buildVerifiedFactsAndDiff({
     fault: 'jam',
     faultId: 'FAULT_2_SHEET_JAM',
+    drivenRpm: 0,
     rpm: 0,
     rawRpm: 0,
     rpmMissing: false,
@@ -449,7 +450,7 @@ test('[MOCKED] state change comparison, empty-history clarify, dedup, stale supp
     }
     return mockResponse(JSON.stringify({
       kind: 'explain',
-      text: 'The rollers are at zero speed while virtual power is still connected, keeping the sheet locked.',
+      text: 'The motor is at zero speed while virtual power is still connected, keeping the sheet locked.',
       factIds: ['current.motion', 'current.power'],
       focus: 'power_indicator',
     }));
@@ -674,6 +675,83 @@ test('unit: motor vs driven/roller RPM, armed vs engaged jam, bidirectional guar
     JSON.stringify({ kind: 'explain', text: 'The rollers are stopped right now.', factIds: ['current.motion'] }),
     legacyNoDriven.validFactIds, FOCUS_SET, legacyNoDriven.comparison
   ).ok, false);
+});
+
+test('teaching claims follow driven speed, jam engagement and virtual power independently', () => {
+  function accepts(state, text) {
+    const snapshot = baseState({ motorRpm: 0, drivenRpm: 0, jamEngaged: true, ...state });
+    const facts = buildVerifiedFactsAndDiff({ ...snapshot, rawRpm: snapshot.rpm, stateRevision: 2 });
+    return validateInstructorOutput(JSON.stringify({
+      kind: 'explain', text, factIds: ['current.motorRpm', 'current.power', 'current.jamStatus', 'current.drivenRpm'],
+    }), facts.validFactIds, FOCUS_SET, facts.comparison).ok;
+  }
+  const running = { rpm: 55, motorRpm: 55, stopRequested: false, zeroSpeedVerified: false };
+  const armed = { ...running, drivenRpm: 19, jamEngaged: false };
+  assert.equal(accepts(armed, 'The rollers have stopped.'), false);
+  assert.equal(accepts(armed, 'A sheet jam is blocking the rollers.'), false);
+  assert.equal(accepts(armed, 'The fault is armed and the rollers are still turning.'), true);
+  assert.equal(accepts(running, 'The rollers are still running.'), false);
+  assert.equal(accepts(running, 'The rollers keep turning.'), false);
+  assert.equal(accepts(running, 'The jam is only armed, not engaged.'), false);
+  assert.equal(accepts(running, 'The motor is turning while the rollers have stopped.'), true);
+  assert.equal(accepts({}, 'Zero RPM means virtual power has been disconnected.'), false);
+  assert.equal(accepts({}, 'The motor is stopped so virtual power must be off.'), false);
+  assert.equal(accepts({}, 'Virtual power must be off before the simulated repair.'), true);
+  assert.equal(accepts({}, 'Zero RPM does not mean virtual power has been disconnected.'), true);
+  assert.equal(accepts({}, 'The rollers are turning.'), false);
+  assert.equal(accepts({ drivenRpm: null }, 'The rollers have stopped.'), false);
+});
+
+test('[MOCKED] displayed Check routes the misconception to feedback without assessment credit', async () => {
+  const contexts = [];
+  const transport = async (_url, init) => {
+    const ctx = JSON.parse(JSON.parse(init.body).messages[1].content);
+    contexts.push(ctx);
+    return mockResponse(JSON.stringify({
+      kind: contexts.length === 1 ? 'check' : 'explain',
+      text: contexts.length === 1
+        ? 'What can you tell about virtual power from the motor reading?'
+        : 'Zero RPM does not mean virtual power is off. The motor is stopped and virtual power is still connected.',
+      factIds: ['current.motorRpm', 'current.power'], focus: 'power_lever',
+    }));
+  };
+  await withMockGateway({ transport }, async (port) => {
+    const ids = { sessionId: 'check-demo', faultInstanceId: 'f1' };
+    const log = (seq, type, payload) => httpReq(port, 'POST', '/api/log-event', {
+      v: 1, ...ids, seq, eventId: 'e' + seq, elapsedMs: 100 * seq, type, stateRevision: seq - 1, payload,
+    });
+    await log(1, 'SESSION_START', { condition: 'guide_plus_agnes', mode: 'assessment' });
+    await log(2, 'FAULT_TRIGGERED', { fault: 'FAULT_2_SHEET_JAM', rpm: 0, stopRequested: true, isolated: false });
+    const report = async () => (await httpReq(port, 'GET', '/api/sessions/check-demo')).json;
+    const before = await report();
+    const request = {
+      schemaVersion: 2, ...ids, mode: 'instructor', condition: 'guide_plus_agnes', stateRevision: 1,
+      guideVersion: 'v1', machineState: baseState({ motorRpm: 0, drivenRpm: 0, jamEngaged: true }),
+    };
+    const check = await httpReq(port, 'POST', '/assistant', {
+      ...request, requestId: 'practice', question: '', checkUnderstanding: true,
+    });
+    assert.equal(check.json.status, 'CHECK');
+    const ack = turnId => httpReq(port, 'POST', '/api/instructor/ack', { ...ids, turnId, stateRevision: 1 });
+    assert.equal((await ack(check.json.turnId)).json.ok, true);
+    const reply = await httpReq(port, 'POST', '/assistant', {
+      ...request, requestId: 'answer', lastDisplayedTurnId: check.json.turnId,
+      question: 'Zero RPM means virtual power is off.',
+    });
+    assert.deepEqual(contexts.map(c => c.modeHint), ['check_understanding', 'check_feedback']);
+    assert.equal(contexts[1].recentTurns.at(-1).kind, 'check');
+    assert.equal(contexts[1].facts['current.power'], 'connected (lever ON)');
+    assert.equal(reply.json.status, 'EXPLAIN');
+    assert.equal(reply.json.deterministicCue, 'ISOLATE');
+    assert.equal((await ack(reply.json.turnId)).json.ok, true);
+    const after = await report();
+    assert.equal(after.metrics.instructor_displayed_count, 2);
+    assert.equal(after.verdict, before.verdict);
+    assert.equal(after.state_revision, before.state_revision);
+    for (const key of ['stop_requested', 'zero_rpm_verified', 'loto_isolated_before_touch', 'fault_cleared', 'gate_decision']) {
+      assert.equal(after.metrics[key], before.metrics[key], key);
+    }
+  });
 });
 
 test('[MOCKED] recorded guide_plus_agnes positive control invokes mock once and ACK logs INSTRUCTOR_DISPLAYED in report', async () => {

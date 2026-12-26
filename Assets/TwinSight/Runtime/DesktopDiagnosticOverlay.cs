@@ -12,16 +12,14 @@ namespace TwinSight
     /// TEMPORARY desktop diagnostic overlay drawn via legacy OnGUI (completely
     /// independent of Unity Canvas / UGUI / GraphicRaycaster).
     ///
-    /// Toggle with F8. Starts visible in non-XR desktop mode so we can immediately
-    /// test Agnes independently of microphone or Canvas rendering issues, AND dump
-    /// exact runtime diagnostics explaining why Training UI is or isn't rendering.
+    /// Toggle with F8 to inspect the runtime canvas.
     ///
     /// Contains zero API keys, zero raw audio logging, and does NOT touch interlocks.
     /// Remove or disable before final production build.
     /// </summary>
     public sealed class DesktopDiagnosticOverlay : MonoBehaviour
     {
-        public bool visible = true;
+        public bool visible;
         string questionInput = "Why has the sheet stopped if the motor is still running?";
         Vector2 scrollPos;
         string lastUiDump = "(press Log UI State to inspect)";
@@ -140,6 +138,13 @@ namespace TwinSight
                     {
                         var ch = cv.transform.GetChild(k) as RectTransform;
                         if (!ch) continue;
+                        var corners = new Vector3[4];
+                        ch.GetWorldCorners(corners);
+                        var cam = cv.renderMode == RenderMode.ScreenSpaceOverlay ? null : cv.worldCamera;
+                        sb.AppendLine("    " + cv.name + "/" + ch.name + " screen=" +
+                            RectTransformUtility.WorldToScreenPoint(cam, corners[0]) + " to " +
+                            RectTransformUtility.WorldToScreenPoint(cam, corners[2]) +
+                            " masks=" + ch.GetComponentsInParent<RectMask2D>().Length);
                         var img = ch.GetComponent<Image>();
                         var cr = ch.GetComponent<CanvasRenderer>();
                         var txt = ch.GetComponent<Text>();
@@ -162,11 +167,7 @@ namespace TwinSight
 
         void OnGUI()
         {
-            if (!visible)
-            {
-                GUI.Box(new Rect(Screen.width - 150, 8, 142, 26), "F8: Diagnostics");
-                return;
-            }
+            if (!visible) return;
 
             float w = Mathf.Min(540f, Screen.width - 20f);
             float h = Mathf.Min(500f, Screen.height - 20f);
@@ -236,6 +237,10 @@ namespace TwinSight
                 }
                 DumpCanvasDiagnostics();
             }
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Local mic test / stop", GUILayout.Height(24))) voiceInput?.TestMicLocally();
+            if (GUILayout.Button("Next mic", GUILayout.Height(24)) && voiceInput) assistant?.SetStatus(voiceInput.CycleMicrophone());
             if (GUILayout.Button("Mic V", GUILayout.Height(24))) voiceInput?.ToggleRecording();
             if (GUILayout.Button("Fault 2", GUILayout.Height(24))) faults?.TriggerFault(2);
             GUILayout.EndHorizontal();
@@ -249,7 +254,7 @@ namespace TwinSight
             {
                 if (assistant && !string.IsNullOrWhiteSpace(questionInput))
                 {
-                    Debug.Log("[IXR-DIAG][GUI] Sending question directly: " + questionInput);
+
                     assistant.SubmitWords(questionInput);
                 }
             }

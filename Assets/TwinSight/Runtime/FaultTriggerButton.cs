@@ -24,7 +24,7 @@ namespace TwinSight
         {
             if (!faults || lastFrame == Time.frameCount) return;
             lastFrame = Time.frameCount;
-            transform.localPosition = home + Vector3.left * .018f;
+            transform.localPosition = home + transform.localRotation * Vector3.up * .018f;
             releaseAt = Time.time + .16f;
             faults.TriggerFault(faultNumber);
         }

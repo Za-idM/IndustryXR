@@ -105,7 +105,7 @@ namespace TwinSight
             if (!dragging) return;
             transform.position = worldPoint + handOffset;
             moved = true;
-            if (!snapping && DistanceToSocket() <= autoSnapDistance && faults && faults.SafeForHands)
+            if (!snapping && DistanceToSocket() <= autoSnapDistance && faults && faults.SafeForHands && (!faults.machine.training || faults.machine.training.CanRepair))
                 StartCoroutine(SnapIntoSocket());
         }
         public override void HandEnd(MachineSimulation machine, Vector3 worldPoint) { if (dragging) { transform.position = worldPoint + handOffset; TrySnap(machine, false); } dragging = false; }

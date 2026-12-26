@@ -66,12 +66,12 @@ namespace TwinSight.Editor
             root.SetParent(machineRoot, false);
             TextMesh rpmText = CreateReadout(
                 root, "RPM Meter",
-                rpmControl.localPosition + new Vector3(-.021f, 0f, -.18f),
-                new Vector3(.03f, .10f, .24f));
+                rpmControl.localPosition + new Vector3(-.021f, .145f, 0f),
+                new Vector3(.03f, .078f, .34f));
             TextMesh gripText = CreateReadout(
                 root, "Grip Meter",
                 machine.handwheelPivot.localPosition + new Vector3(.06f, .35f, 0f),
-                new Vector3(.03f, .10f, .20f));
+                new Vector3(.03f, .10f, .26f));
 
             MachineMountedReadouts readouts = machine.GetComponent<MachineMountedReadouts>();
             if (!readouts) readouts = machine.gameObject.AddComponent<MachineMountedReadouts>();
@@ -104,7 +104,8 @@ namespace TwinSight.Editor
             GameObject display = new GameObject(name + " Text", typeof(TextMesh));
             display.transform.SetParent(parent, false);
             display.transform.localPosition = localPosition + new Vector3(localSize.x * .68f, 0f, 0f);
-            display.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            // TextMesh faces local -Z. Both meter faces point along machine +X.
+            display.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
             display.transform.localScale = Vector3.one;
             TextMesh text = display.GetComponent<TextMesh>();
             text.anchor = TextAnchor.MiddleCenter;
@@ -165,6 +166,9 @@ namespace TwinSight.Editor
         {
             ClearInstalledVisual(target);
             DisablePrimitive(target);
+            // The instructor panel faces the opposite aisle from the operator plate.
+            if (target.GetComponent<FaultTriggerButton>())
+                target.localRotation = Quaternion.Euler(0f, 180f, 90f);
             target.localScale = Vector3.one;
 
             Transform visual = new GameObject("Industrial Control Visual").transform;
@@ -187,7 +191,7 @@ namespace TwinSight.Editor
             float scale = across > .0001f ? diameter / across : 1f;
             visual.localScale = Vector3.one * scale;
             visual.localPosition = Vector3.zero;
-            visual.localRotation = Quaternion.Euler(0f, 0f, 90f); // Imported -X now points out along control -Y.
+            MachineMountedReadouts.AlignButtonVisual(visual);
 
             float depth = Mathf.Max(.02f, bounds.size.x * scale);
 
@@ -256,7 +260,7 @@ namespace TwinSight.Editor
             label.transform.SetParent(target, false);
             Vector3 outward = -target.up.normalized;
             label.transform.position = target.position + outward * surfaceDistance;
-            label.transform.rotation = Quaternion.LookRotation(outward, Vector3.up);
+            label.transform.rotation = Quaternion.LookRotation(-outward, Vector3.up);
             TextMesh text = label.GetComponent<TextMesh>();
             text.text = value;
             text.anchor = TextAnchor.MiddleCenter;
